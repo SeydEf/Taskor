@@ -86,9 +86,16 @@ export function formatJalaliDate(
   date: Date | string,
   pattern = "yyyy/MM/dd"
 ): string {
+  return toPersianDigits(formatJalaliAscii(date, pattern));
+}
+
+export function formatJalaliAscii(
+  date: Date | string,
+  pattern = "yyyy/MM/dd"
+): string {
   const d = typeof date === "string" ? new Date(date) : date;
   const anchor = toTehranLocalAnchor(d);
-  return toPersianDigits(jalaliFormat(anchor, pattern, { locale: faIR }));
+  return jalaliFormat(anchor, pattern, { locale: faIR });
 }
 
 export function formatJalaliDateTime(date: Date | string): string {

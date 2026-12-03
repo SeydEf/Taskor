@@ -20,12 +20,12 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "داشبورد", iconName: "LayoutDashboard", enabled: true },
-  { href: "/daily", label: "برنامه امروز", iconName: "CalendarCheck2", enabled: false, phaseLabel: "فاز ۳" },
-  { href: "/calendar", label: "تقویم شمسی", iconName: "CalendarDays", enabled: false, phaseLabel: "فاز ۳" },
+  { href: "/daily", label: "برنامه امروز", iconName: "CalendarCheck2", enabled: true },
+  { href: "/calendar", label: "تقویم شمسی", iconName: "CalendarDays", enabled: true },
   { href: "/capacity", label: "ظرفیت نیروها", iconName: "Gauge", enabled: false, phaseLabel: "فاز ۴" },
-  { href: "/tasks", label: "وظایف و کانبان", iconName: "KanbanSquare", enabled: false, phaseLabel: "فاز ۳" },
-  { href: "/projects", label: "پروژه‌ها", iconName: "FolderKanban", enabled: false, phaseLabel: "فاز ۲" },
-  { href: "/team", label: "افراد و تیم‌ها", iconName: "Users", enabled: false, phaseLabel: "فاز ۲" },
+  { href: "/tasks", label: "وظایف و کانبان", iconName: "KanbanSquare", enabled: true },
+  { href: "/projects", label: "پروژه‌ها", iconName: "FolderKanban", enabled: true },
+  { href: "/team", label: "افراد و تیم‌ها", iconName: "Users", enabled: true },
   { href: "/equipment", label: "تجهیزات و تعمیرات", iconName: "Wrench", enabled: false, phaseLabel: "فاز ۵" },
   { href: "/invoices", label: "فاکتورها", iconName: "ReceiptText", enabled: false, phaseLabel: "فاز ۵" },
   { href: "/activity", label: "تاریخچه عملیات", iconName: "History", enabled: false, phaseLabel: "فاز ۶" },

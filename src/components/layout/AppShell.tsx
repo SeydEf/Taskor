@@ -26,6 +26,7 @@ import { logoutAction } from "@/modules/auth/actions";
 import { Badge, Button } from "@/components/ui/primitives";
 import { ThemeToggle } from "./ThemeToggle";
 import { NAV_ITEMS, type NavItem } from "./nav-items";
+import { QuickAddModal, type GlobalLookupOptions } from "./QuickAddModal";
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -47,6 +48,7 @@ interface AppShellProps {
   userFullName: string;
   username: string;
   todayLabel: string;
+  lookups: GlobalLookupOptions;
 }
 
 function NavLinkItem({
@@ -101,6 +103,7 @@ export function AppShell({
   userFullName,
   username,
   todayLabel,
+  lookups,
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -212,10 +215,18 @@ export function AppShell({
           <span>داشبورد</span>
         </Link>
 
-        <span className="flex flex-col items-center justify-center gap-1 text-[11px] text-slate-400 dark:text-slate-600">
+        <Link
+          href="/daily"
+          className={cn(
+            "flex flex-col items-center justify-center gap-1 text-[11px]",
+            isActive("/daily")
+              ? "text-blue-600 dark:text-blue-400 font-medium"
+              : "text-slate-500 dark:text-slate-400"
+          )}
+        >
           <CalendarCheck2 className="h-5 w-5" />
           <span>امروز</span>
-        </span>
+        </Link>
 
         <button
           type="button"
@@ -229,16 +240,16 @@ export function AppShell({
         </button>
 
         <Link
-          href="/settings"
+          href="/tasks"
           className={cn(
             "flex flex-col items-center justify-center gap-1 text-[11px]",
-            isActive("/settings")
+            isActive("/tasks")
               ? "text-blue-600 dark:text-blue-400 font-medium"
               : "text-slate-500 dark:text-slate-400"
           )}
         >
-          <Settings className="h-5 w-5" />
-          <span>تنظیمات</span>
+          <KanbanSquare className="h-5 w-5" />
+          <span>کانبان</span>
         </Link>
 
         <button
@@ -302,46 +313,11 @@ export function AppShell({
         </div>
       )}
 
-      {/* Quick Add Dialog (Phase 1 Shell) */}
-      {quickAddOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setQuickAddOpen(false)}
-          />
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                ثبت سریع (+)
-              </h2>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setQuickAddOpen(false)}
-                aria-label="بستن"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-6 mb-4">
-              فرم‌های ثبت سریع پروژه، فرد، تسک کانبان، برنامه روزانه، تجهیز و فاکتور به‌ترتیب در فازهای ۲ تا ۵ به این پنجره متصل می‌شوند.
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <Link
-                href="/settings"
-                onClick={() => setQuickAddOpen(false)}
-                className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"
-              >
-                تنظیمات و امنیت
-              </Link>
-              <Button type="button" onClick={() => setQuickAddOpen(false)}>
-                متوجه شدم
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <QuickAddModal
+        open={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        lookups={lookups}
+      />
     </div>
   );
 }

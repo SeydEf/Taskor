@@ -30,11 +30,11 @@ export default async function DashboardPage() {
   ]);
 
   const metrics = [
-    { label: "پروژه‌های فعال", value: projectCount },
-    { label: "نیروهای فعال", value: employeeCount },
-    { label: "تسک‌های باز", value: openTaskCount },
-    { label: "تجهیزات ثبت‌شده", value: equipmentCount },
-    { label: "فاکتورهای ثبت‌شده", value: invoiceCount },
+    { label: "پروژه‌های فعال", value: projectCount, href: "/projects" },
+    { label: "نیروهای فعال", value: employeeCount, href: "/team" },
+    { label: "تسک‌های باز", value: openTaskCount, href: "/tasks" },
+    { label: "تجهیزات ثبت‌شده", value: equipmentCount, href: null },
+    { label: "فاکتورهای ثبت‌شده", value: invoiceCount, href: null },
   ];
 
   return (
@@ -49,21 +49,34 @@ export default async function DashboardPage() {
           </p>
         </div>
         <Badge className="self-start bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-          فاز ۱: زیرساخت و احراز هویت فعال
+          فاز ۳: کانبان، برنامه امروز و تقویم شمسی فعال
         </Badge>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {metrics.map((m) => (
-          <Card key={m.label} className="p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {m.label}
-            </p>
-            <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-              {toPersianDigits(m.value)}
-            </p>
-          </Card>
-        ))}
+        {metrics.map((m) =>
+          m.href ? (
+            <Link key={m.label} href={m.href} className="block">
+              <Card className="p-4 transition-colors hover:border-blue-300 dark:hover:border-blue-700">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {m.label}
+                </p>
+                <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                  {toPersianDigits(m.value)}
+                </p>
+              </Card>
+            </Link>
+          ) : (
+            <Card key={m.label} className="p-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {m.label}
+              </p>
+              <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                {toPersianDigits(m.value)}
+              </p>
+            </Card>
+          )
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -106,18 +119,30 @@ export default async function DashboardPage() {
         <Card className="p-5 flex flex-col justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              وضعیت فاز ۱
+              دسترسی سریع عملیاتی
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-6">
-              زیرساخت Next.js، دیتابیس PostgreSQL، احراز هویت تک‌مدیره، تقویم شمسی و چیدمان راست‌چین دسکتاپ/موبایل آماده است.
+              برد کانبان، ثبت سریع (+)، برنامه روزانه با تشخیص تداخل زمانی و تقویم شمسی اکنون آماده استفاده روزمره هستند.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/settings"
+              href="/daily"
               className="inline-flex h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
             >
-              تنظیمات و تغییر رمز عبور
+              برنامه امروز
+            </Link>
+            <Link
+              href="/tasks"
+              className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"
+            >
+              برد کانبان
+            </Link>
+            <Link
+              href="/calendar"
+              className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"
+            >
+              تقویم شمسی
             </Link>
           </div>
         </Card>
