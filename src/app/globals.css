@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  :root {
+    --background: 248 250 252;
+    --foreground: 15 23 42;
+    --card: 255 255 255;
+    --card-foreground: 15 23 42;
+    --muted: 241 245 249;
+    --muted-foreground: 100 116 139;
+    --border: 226 232 240;
+    --primary: 37 99 235;
+    --primary-foreground: 255 255 255;
+  }
+
+  .dark {
+    --background: 11 17 30;
+    --foreground: 241 245 249;
+    --card: 17 24 39;
+    --card-foreground: 241 245 249;
+    --muted: 30 41 59;
+    --muted-foreground: 148 163 184;
+    --border: 51 65 85;
+    --primary: 59 130 246;
+    --primary-foreground: 255 255 255;
+  }
+
+  body {
+    font-family: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+    background-color: rgb(var(--background));
+    color: rgb(var(--foreground));
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,366 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+}
+
+enum Priority {
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum ScheduleStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum EquipmentStatus {
+  REGISTERED
+  PENDING_INSPECTION
+  IN_REPAIR
+  WAITING_PARTS
+  READY_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  INITIAL
+  PENDING_REVIEW
+  APPROVED
+  WAITING_COMMERCE
+  HANDED_TO_COMMERCE
+  WAITING_ACCOUNTING
+  HANDED_TO_ACCOUNTING
+  NEEDS_CORRECTION
+  ARCHIVED
+}
+
+enum EntityType {
+  ADMIN_USER
+  EMPLOYEE
+  TEAM
+  PROJECT
+  TASK
+  SCHEDULE_EVENT
+  EQUIPMENT
+  INVOICE
+}
+
+model AdminUser {
+  id                  String    @id @default(uuid()) @db.Uuid
+  username            String    @unique
+  passwordHash        String
+  fullName            String
+  role                UserRole  @default(ADMIN)
+  employeeId          String?   @unique @db.Uuid
+  employee            Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime? @db.Timestamptz
+  createdAt           DateTime  @default(now()) @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @db.Timestamptz
+
+  activities ActivityLog[]
+}
+
+model Employee {
+  id           String    @id @default(uuid()) @db.Uuid
+  firstName    String
+  lastName     String
+  phone        String?
+  jobTitle     String?
+  notes        String?
+  isActive     Boolean   @default(true)
+  // JS Date.getDay() weekday numbers: 0=Sun..6=Sat. Default Sat-Wed (6,0,1,2,3).
+  workingDays  Int[]     @default([6, 0, 1, 2, 3])
+  // Minutes from midnight in Asia/Tehran (480 = 08:00, 1020 = 17:00)
+  workStartMin Int       @default(480)
+  workEndMin   Int       @default(1020)
+  archivedAt   DateTime? @db.Timestamptz
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+
+  adminUser        AdminUser?
+  teamMemberships  TeamMember[]
+  ledTeams         Team[]          @relation("TeamLead")
+  taskAssignments  TaskAssignee[]
+  eventAssignments EventAssignee[]
+
+  @@index([isActive, archivedAt])
+}
+
+model Team {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  leadId      String?   @db.Uuid
+  lead        Employee? @relation("TeamLead", fields: [leadId], references: [id], onDelete: SetNull)
+  archivedAt  DateTime? @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @db.Timestamptz
+
+  members        TeamMember[]
+  tasks          Task[]
+  scheduleEvents ScheduleEvent[]
+
+  @@index([archivedAt])
+}
+
+model TeamMember {
+  id         String   @id @default(uuid()) @db.Uuid
+  teamId     String   @db.Uuid
+  employeeId String   @db.Uuid
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+
+  @@unique([teamId, employeeId])
+}
+
+model Project {
+  id              String        @id @default(uuid()) @db.Uuid
+  code            String        @unique
+  name            String
+  clientName      String
+  projectType     String?
+  address         String?
+  description     String?
+  startDate       DateTime?     @db.Timestamptz
+  expectedEndDate DateTime?     @db.Timestamptz
+  actualEndDate   DateTime?     @db.Timestamptz
+  status          ProjectStatus @default(PLANNED)
+  priority        Priority      @default(MEDIUM)
+  archivedAt      DateTime?     @db.Timestamptz
+  createdAt       DateTime      @default(now()) @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @db.Timestamptz
+
+  tasks          Task[]
+  scheduleEvents ScheduleEvent[]
+  equipment      Equipment[]
+  invoices       Invoice[]
+
+  @@index([status, archivedAt])
+}
+
+model TaskStatus {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  color       String
+  sortOrder   Int
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  tasks Task[]
+
+  @@index([sortOrder])
+}
+
+model Task {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  projectId   String    @db.Uuid
+  teamId      String?   @db.Uuid
+  statusId    String    @db.Uuid
+  priority    Priority  @default(MEDIUM)
+  color       String?
+  location    String?
+  startDate   DateTime? @db.Timestamptz
+  deadline    DateTime? @db.Timestamptz
+  sortOrder   Int       @default(0)
+  completedAt DateTime? @db.Timestamptz
+  archivedAt  DateTime? @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @db.Timestamptz
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  team           Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  status         TaskStatus      @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  assignees      TaskAssignee[]
+  scheduleEvents ScheduleEvent[]
+  equipment      Equipment[]
+
+  @@index([projectId, archivedAt])
+  @@index([statusId, sortOrder])
+  @@index([deadline])
+}
+
+model TaskAssignee {
+  id         String   @id @default(uuid()) @db.Uuid
+  taskId     String   @db.Uuid
+  employeeId String   @db.Uuid
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+
+  @@unique([taskId, employeeId])
+}
+
+model ScheduleEvent {
+  id                   String         @id @default(uuid()) @db.Uuid
+  title                String
+  description          String?
+  projectId            String?        @db.Uuid
+  taskId               String?        @db.Uuid
+  teamId               String?        @db.Uuid
+  location             String?
+  // Tehran day midnight in UTC for fast daily filtering
+  eventDate            DateTime       @db.Timestamptz
+  // Nullable startAt/endAt represent events without a fixed hour
+  startAt              DateTime?      @db.Timestamptz
+  endAt                DateTime?      @db.Timestamptz
+  status               ScheduleStatus @default(PLANNED)
+  overrideConflictNote String?
+  archivedAt           DateTime?      @db.Timestamptz
+  createdAt            DateTime       @default(now()) @db.Timestamptz
+  updatedAt            DateTime       @updatedAt @db.Timestamptz
+
+  project   Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task      Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  team      Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  assignees EventAssignee[]
+
+  @@index([eventDate, archivedAt])
+  @@index([startAt, endAt])
+}
+
+model EventAssignee {
+  id         String        @id @default(uuid()) @db.Uuid
+  eventId    String        @db.Uuid
+  employeeId String        @db.Uuid
+  event      ScheduleEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  employee   Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdAt  DateTime      @default(now()) @db.Timestamptz
+
+  @@unique([eventId, employeeId])
+}
+
+model Equipment {
+  id                  String          @id @default(uuid()) @db.Uuid
+  trackingCode        String          @unique
+  name                String
+  category            String?
+  brand               String?
+  model               String?
+  serialNumber        String?
+  quantity            Int             @default(1)
+  appearanceCondition String?
+  deliveredBy         String?
+  receivedBy          String?
+  receivedAt          DateTime        @default(now()) @db.Timestamptz
+  storageLocation     String?
+  faultDescription    String?
+  status              EquipmentStatus @default(REGISTERED)
+  projectId           String?         @db.Uuid
+  taskId              String?         @db.Uuid
+  archivedAt          DateTime?       @db.Timestamptz
+  createdAt           DateTime        @default(now()) @db.Timestamptz
+  updatedAt           DateTime        @updatedAt @db.Timestamptz
+
+  project   Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task      Task?               @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  movements EquipmentMovement[]
+
+  @@index([serialNumber])
+  @@index([status, archivedAt])
+}
+
+model EquipmentMovement {
+  id             String           @id @default(uuid()) @db.Uuid
+  equipmentId    String           @db.Uuid
+  movementType   String
+  fromStatus     EquipmentStatus?
+  toStatus       EquipmentStatus?
+  fromLocation   String?
+  toLocation     String?
+  handoverPerson String?
+  notes          String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, createdAt])
+}
+
+model Invoice {
+  id                   String        @id @default(uuid()) @db.Uuid
+  invoiceNumber        String
+  vendor               String
+  deliveredBy          String?
+  issuedAt             DateTime?     @db.Timestamptz
+  receivedAt           DateTime      @default(now()) @db.Timestamptz
+  amount               BigInt
+  currency             String        @default("TOMAN")
+  category             String?
+  description          String?
+  managerNotes         String?
+  handedToCommerceAt   DateTime?     @db.Timestamptz
+  commerceReceiver     String?
+  handedToAccountingAt DateTime?     @db.Timestamptz
+  accountingReceiver   String?
+  status               InvoiceStatus @default(INITIAL)
+  projectId            String?       @db.Uuid
+  archivedAt           DateTime?     @db.Timestamptz
+  createdAt            DateTime      @default(now()) @db.Timestamptz
+  updatedAt            DateTime      @updatedAt @db.Timestamptz
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([status, archivedAt])
+  @@index([vendor])
+  @@index([receivedAt])
+}
+
+model Attachment {
+  id         String     @id @default(uuid()) @db.Uuid
+  entityType EntityType
+  entityId   String     @db.Uuid
+  fileName   String
+  storageKey String     @unique
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+
+  @@index([entityType, entityId])
+}
+
+model ActivityLog {
+  id          String     @id @default(uuid()) @db.Uuid
+  actorId     String?    @db.Uuid
+  entityType  EntityType
+  entityId    String     @db.Uuid
+  action      String
+  description String
+  oldData     Json?
+  newData     Json?
+  createdAt   DateTime   @default(now()) @db.Timestamptz
+
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
