@@ -32,16 +32,19 @@ import {
   MapPin,
   Plus,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { PRIORITY_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
 import type { ActionState } from "@/modules/auth/actions";
 import {
+  archiveTaskAction,
   moveTaskAction,
   updateTaskStatusColumnAction,
 } from "@/modules/tasks/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 import {
   TaskFormModal,
@@ -139,15 +142,34 @@ function TaskCard({
         >
           {task.title}
         </Link>
-        <button
-          type="button"
-          {...(isOverlay ? {} : attributes)}
-          {...(isOverlay ? {} : listeners)}
-          aria-label="جابه‌جایی کارت"
-          className="shrink-0 cursor-grab rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-slate-800 touch-none"
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {!isOverlay && (
+            <ConfirmDialog
+              triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+              triggerAriaLabel="حذف تسک"
+              triggerVariant="ghost"
+              triggerSize="icon"
+              triggerClassName="h-7 w-7 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+              title="حذف تسک"
+              description={
+                task.scheduleCount > 0
+                  ? `آیا از حذف تسک «${task.title}» مطمئن هستید؟ ${toPersianDigits(task.scheduleCount)} برنامه اجرایی متصل نیز به سطل زباله منتقل می‌شوند.`
+                  : `آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`
+              }
+              confirmLabel="حذف شود"
+              onConfirm={() => archiveTaskAction(task.id, false)}
+            />
+          )}
+          <button
+            type="button"
+            {...(isOverlay ? {} : attributes)}
+            {...(isOverlay ? {} : listeners)}
+            aria-label="جابه‌جایی کارت"
+            className="shrink-0 cursor-grab rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-slate-800 touch-none"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -588,6 +610,7 @@ export function KanbanWorkspace({
                 <th className="px-4 py-3 font-medium">اولویت</th>
                 <th className="px-4 py-3 font-medium">مسئولان</th>
                 <th className="px-4 py-3 font-medium">سررسید</th>
+                <th className="px-4 py-3 font-medium">حذف</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -625,6 +648,23 @@ export function KanbanWorkspace({
                       <span className={t.isOverdue ? "text-rose-600 font-medium" : "text-slate-500"}>
                         {t.deadlineLabel ?? "—"}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <ConfirmDialog
+                        triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+                        triggerAriaLabel="حذف تسک"
+                        triggerVariant="ghost"
+                        triggerSize="icon"
+                        triggerClassName="h-8 w-8"
+                        title="حذف تسک"
+                        description={
+                          t.scheduleCount > 0
+                            ? `آیا از حذف تسک «${t.title}» مطمئن هستید؟ ${toPersianDigits(t.scheduleCount)} برنامه متصل نیز حذف می‌شوند.`
+                            : `آیا از حذف تسک «${t.title}» مطمئن هستید؟`
+                        }
+                        confirmLabel="حذف شود"
+                        onConfirm={() => archiveTaskAction(t.id, false)}
+                      />
                     </td>
                   </tr>
                 );

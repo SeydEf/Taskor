@@ -27,6 +27,7 @@ import {
   MapPin,
   Plus,
   Printer,
+  Trash2,
 } from "lucide-react";
 import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
@@ -210,6 +211,17 @@ function DraggableEventCard({
           >
             <Edit2 className="h-3.5 w-3.5" />
           </Button>
+          <ConfirmDialog
+            triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+            triggerAriaLabel="حذف برنامه"
+            triggerVariant="ghost"
+            triggerSize="icon"
+            triggerClassName="h-8 w-8"
+            title="حذف برنامه"
+            description={`آیا از حذف برنامه «${ev.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
+            confirmLabel="حذف شود"
+            onConfirm={() => archiveScheduleEventAction(ev.id)}
+          />
           <button
             type="button"
             {...attributes}
@@ -667,19 +679,7 @@ export function DailyOperationsWorkspace({
                 ) : (
                   <div className="space-y-2">
                     {untimedEvents.map((ev) => (
-                      <div key={ev.id} className="space-y-1">
-                        <DraggableEventCard ev={ev} onEdit={openEdit} />
-                        <div className="flex justify-end">
-                          <ConfirmDialog
-                            triggerLabel="بایگانی"
-                            triggerVariant="ghost"
-                            title="بایگانی برنامه"
-                            description={`آیا از بایگانی «${ev.title}» مطمئن هستید؟`}
-                            confirmLabel="بایگانی شود"
-                            onConfirm={() => archiveScheduleEventAction(ev.id)}
-                          />
-                        </div>
-                      </div>
+                      <DraggableEventCard key={ev.id} ev={ev} onEdit={openEdit} />
                     ))}
                   </div>
                 )}
@@ -712,7 +712,7 @@ export function DailyOperationsWorkspace({
                     </div>
                     <div className="flex items-center justify-between text-slate-500">
                       <span>{ev.assigneeNames.join("، ") || "بدون نیرو"}</span>
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEdit(ev)}
@@ -729,6 +729,15 @@ export function DailyOperationsWorkspace({
                         >
                           تکمیل
                         </button>
+                        <ConfirmDialog
+                          triggerLabel="حذف"
+                          triggerVariant="ghost"
+                          triggerClassName="h-6 px-1.5 text-[11px] text-rose-600"
+                          title="حذف برنامه"
+                          description={`آیا از حذف برنامه «${ev.title}» مطمئن هستید؟`}
+                          confirmLabel="حذف شود"
+                          onConfirm={() => archiveScheduleEventAction(ev.id)}
+                        />
                       </div>
                     </div>
                   </li>

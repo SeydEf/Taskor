@@ -382,17 +382,24 @@ export async function archiveTask(actorId: string, id: string) {
       throw new Error("تسک مورد نظر یافت نشد.");
     }
 
+    const now = new Date();
+    const archivedEvents = await tx.scheduleEvent.updateMany({
+      where: { taskId: id, archivedAt: null },
+      data: { archivedAt: now },
+    });
+
     const updated = await tx.task.update({
       where: { id },
-      data: { archivedAt: new Date() },
+      data: { archivedAt: now },
     });
 
     await logActivity(tx, {
       actorId,
       entityType: "TASK",
       entityId: updated.id,
-      action: "ARCHIVED",
-      description: `بایگانی تسک: ${updated.title}`,
+      action: "DELETED",
+      description: `حذف تسک «${updated.title}»${archivedEvents.count > 0 ? ` به‌همراه ${archivedEvents.count} برنامه متصل` : ""}`,
+      newData: { cascadedEvents: archivedEvents.count },
     });
 
     return updated;

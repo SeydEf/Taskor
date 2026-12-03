@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Edit2, MapPin } from "lucide-react";
+import { ArrowRight, Edit2, MapPin, Trash2 } from "lucide-react";
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from "@/lib/labels";
 import { formatToman, toPersianDigits } from "@/lib/persian";
 import { archiveProjectAction } from "@/modules/projects/actions";
@@ -139,12 +139,17 @@ export function ProjectDetailWorkspace({
             <span>ویرایش پروژه</span>
           </Button>
           <ConfirmDialog
-            triggerLabel="بایگانی پروژه"
+            triggerLabel="حذف پروژه"
+            triggerIcon={<Trash2 className="h-4 w-4 text-rose-500" />}
             triggerVariant="outline"
             triggerSize="md"
-            title="بایگانی پروژه"
-            description={`آیا از بایگانی پروژه «${project.name}» مطمئن هستید؟`}
-            confirmLabel="بایگانی شود"
+            title="حذف پروژه"
+            description={
+              tasks.length > 0 || scheduleEvents.length > 0
+                ? `این پروژه دارای ${toPersianDigits(tasks.length)} تسک و ${toPersianDigits(scheduleEvents.length)} برنامه اجرایی است که هم‌زمان به سطل زباله منتقل می‌شوند. ادامه می‌دهید؟`
+                : `آیا از حذف پروژه «${project.name}» مطمئن هستید؟`
+            }
+            confirmLabel="حذف شود"
             onConfirm={() => archiveProjectAction(project.id, true)}
           />
         </div>

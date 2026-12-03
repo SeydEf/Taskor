@@ -7,6 +7,7 @@ import {
   Phone,
   Plus,
   Search,
+  Trash2,
   UserCheck,
   UserX,
   Users,
@@ -365,11 +366,12 @@ export function TeamWorkspace({
                       </div>
 
                       <ConfirmDialog
-                        triggerLabel="بایگانی"
+                        triggerLabel="حذف"
+                        triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
                         triggerVariant="ghost"
-                        title="بایگانی نیرو"
-                        description={`آیا از بایگانی «${emp.firstName} ${emp.lastName}» مطمئن هستید؟ سوابق قبلی در سیستم حفظ می‌شوند.`}
-                        confirmLabel="بایگانی شود"
+                        title="حذف نیرو"
+                        description={`آیا از حذف «${emp.firstName} ${emp.lastName}» مطمئن هستید؟ سوابق قبلی حفظ می‌شوند و امکان بازیابی از سطل زباله وجود دارد.`}
+                        confirmLabel="حذف شود"
                         onConfirm={() => archiveEmployeeAction(emp.id)}
                       />
                     </div>
@@ -453,11 +455,12 @@ export function TeamWorkspace({
                       <span>ویرایش تیم</span>
                     </Button>
                     <ConfirmDialog
-                      triggerLabel="بایگانی"
+                      triggerLabel="حذف"
+                      triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
                       triggerVariant="ghost"
-                      title="بایگانی تیم"
-                      description={`آیا از بایگانی تیم «${team.name}» مطمئن هستید؟`}
-                      confirmLabel="بایگانی شود"
+                      title="حذف تیم"
+                      description={`آیا از حذف تیم «${team.name}» مطمئن هستید؟ (قابل بازیابی از سطل زباله)`}
+                      confirmLabel="حذف شود"
                       onConfirm={() => archiveTeamAction(team.id)}
                     />
                   </div>

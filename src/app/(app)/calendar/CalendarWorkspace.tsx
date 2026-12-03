@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { ScheduleStatus } from "@prisma/client";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { archiveScheduleEventAction } from "@/modules/schedule/actions";
 import { Badge, Button, Card, Select } from "@/components/ui/primitives";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   ScheduleEventModal,
   type EditableScheduleEvent,
@@ -20,9 +22,19 @@ export interface CalendarDayCell {
   events: {
     id: string;
     title: string;
+    description: string | null;
+    projectId: string | null;
+    taskId: string | null;
+    teamId: string | null;
+    location: string | null;
+    eventDateJalali: string;
+    hasTime: boolean;
+    startTime: string;
+    endTime: string;
     timeLabel: string;
     status: ScheduleStatus;
     projectLabel: string | null;
+    assigneeIds: string[];
     assignees: string[];
   }[];
 }
@@ -231,25 +243,60 @@ export function CalendarWorkspace({
                   {day.events.map((ev) => {
                     const st = SCHEDULE_STATUS_LABELS[ev.status];
                     return (
-                      <Link
+                      <div
                         key={ev.id}
-                        href={`/daily?date=${day.jalaliKey}`}
-                        className="block rounded-lg border border-slate-200/80 bg-slate-50/80 p-2 text-xs hover:border-blue-300 dark:border-slate-800 dark:bg-slate-800/50"
+                        className="group rounded-lg border border-slate-200/80 bg-slate-50/80 p-2 text-xs hover:border-blue-300 dark:border-slate-800 dark:bg-slate-800/50"
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        <div className="flex items-start justify-between gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setModal({
+                                open: true,
+                                initial: {
+                                  id: ev.id,
+                                  title: ev.title,
+                                  description: ev.description,
+                                  projectId: ev.projectId,
+                                  taskId: ev.taskId,
+                                  teamId: ev.teamId,
+                                  location: ev.location,
+                                  eventDateJalali: ev.eventDateJalali,
+                                  hasTime: ev.hasTime,
+                                  startTime: ev.startTime,
+                                  endTime: ev.endTime,
+                                  status: ev.status,
+                                  assigneeIds: ev.assigneeIds,
+                                },
+                              })
+                            }
+                            className="flex-1 text-right font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400 truncate cursor-pointer"
+                          >
                             {ev.title}
-                          </span>
-                          <Badge className={`text-[10px] shrink-0 ${st.className}`}>
-                            {toPersianDigits(ev.timeLabel)}
-                          </Badge>
+                          </button>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <Badge className={`text-[10px] ${st.className}`}>
+                              {toPersianDigits(ev.timeLabel)}
+                            </Badge>
+                            <ConfirmDialog
+                              triggerIcon={<Trash2 className="h-3 w-3 text-rose-500" />}
+                              triggerAriaLabel="حذف برنامه"
+                              triggerVariant="ghost"
+                              triggerSize="icon"
+                              triggerClassName="h-6 w-6 opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                              title="حذف برنامه"
+                              description={`آیا از حذف برنامه «${ev.title}» مطمئن هستید؟`}
+                              confirmLabel="حذف شود"
+                              onConfirm={() => archiveScheduleEventAction(ev.id)}
+                            />
+                          </div>
                         </div>
                         {ev.assignees.length > 0 && (
                           <p className="mt-1 text-[11px] text-slate-500 truncate">
                             {ev.assignees.join("، ")}
                           </p>
                         )}
-                      </Link>
+                      </div>
                     );
                   })}
                 </div>

@@ -68,6 +68,8 @@ export async function archiveEmployeeAction(id: string): Promise<void> {
   const session = await requireAdmin();
   await archiveEmployee(session.sub, id);
   revalidatePath("/team");
+  revalidatePath("/capacity");
+  revalidatePath("/settings");
   revalidatePath("/");
 }
 
@@ -113,4 +115,6 @@ export async function archiveTeamAction(id: string): Promise<void> {
   const session = await requireAdmin();
   await archiveTeam(session.sub, id);
   revalidatePath("/team");
+  revalidatePath("/capacity");
+  revalidatePath("/settings");
 }

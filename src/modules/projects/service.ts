@@ -264,19 +264,35 @@ export async function archiveProject(actorId: string, id: string) {
       throw new Error("پروژه مورد نظر یافت نشد.");
     }
 
+    const now = new Date();
+    const [archivedTasks, archivedEvents] = await Promise.all([
+      tx.task.updateMany({
+        where: { projectId: id, archivedAt: null },
+        data: { archivedAt: now },
+      }),
+      tx.scheduleEvent.updateMany({
+        where: { projectId: id, archivedAt: null },
+        data: { archivedAt: now },
+      }),
+    ]);
+
     const updated = await tx.project.update({
       where: { id },
-      data: { archivedAt: new Date(), status: "ARCHIVED" },
+      data: { archivedAt: now, status: "ARCHIVED" },
     });
 
     await logActivity(tx, {
       actorId,
       entityType: "PROJECT",
       entityId: updated.id,
-      action: "ARCHIVED",
-      description: `بایگانی پروژه: ${updated.name} (${updated.code})`,
+      action: "DELETED",
+      description: `حذف پروژه «${updated.name}» (${updated.code}) به‌همراه ${archivedTasks.count} تسک و ${archivedEvents.count} برنامه متصل`,
       oldData: { status: existing.status },
-      newData: { status: "ARCHIVED" },
+      newData: {
+        status: "ARCHIVED",
+        cascadedTasks: archivedTasks.count,
+        cascadedEvents: archivedEvents.count,
+      },
     });
 
     return updated;

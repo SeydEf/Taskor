@@ -33,8 +33,8 @@ export default async function DashboardPage() {
     { label: "پروژه‌های فعال", value: projectCount, href: "/projects" },
     { label: "نیروهای فعال", value: employeeCount, href: "/team" },
     { label: "تسک‌های باز", value: openTaskCount, href: "/tasks" },
-    { label: "تجهیزات ثبت‌شده", value: equipmentCount, href: null },
-    { label: "فاکتورهای ثبت‌شده", value: invoiceCount, href: null },
+    { label: "تجهیزات ثبت‌شده", value: equipmentCount, href: "/equipment" },
+    { label: "فاکتورهای ثبت‌شده", value: invoiceCount, href: "/invoices" },
   ];
 
   return (
@@ -49,7 +49,7 @@ export default async function DashboardPage() {
           </p>
         </div>
         <Badge className="self-start bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-          فاز ۳: کانبان، برنامه امروز و تقویم شمسی فعال
+          فاز ۵: تجهیزات، QR و فاکتورها فعال
         </Badge>
       </div>
 
@@ -143,6 +143,12 @@ export default async function DashboardPage() {
               className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"
             >
               تقویم شمسی
+            </Link>
+            <Link
+              href="/capacity"
+              className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100"
+            >
+              ظرفیت نیروها
             </Link>
           </div>
         </Card>

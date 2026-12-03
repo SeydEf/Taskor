@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Edit2, Eye, Plus, Search } from "lucide-react";
+import { Edit2, Eye, Plus, Search, Trash2 } from "lucide-react";
 import type { Priority, ProjectStatus } from "@prisma/client";
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
@@ -220,11 +220,18 @@ export function ProjectsWorkspace({
                             <Edit2 className="h-3.5 w-3.5" />
                           </Button>
                           <ConfirmDialog
-                            triggerLabel="بایگانی"
+                            triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+                            triggerAriaLabel="حذف پروژه"
                             triggerVariant="ghost"
-                            title="بایگانی پروژه"
-                            description={`آیا از بایگانی پروژه «${p.name}» مطمئن هستید؟`}
-                            confirmLabel="بایگانی شود"
+                            triggerSize="icon"
+                            triggerClassName="h-8 w-8"
+                            title="حذف پروژه"
+                            description={
+                              p.counts.tasks > 0 || p.counts.scheduleEvents > 0
+                                ? `پروژه «${p.name}» دارای ${toPersianDigits(p.counts.tasks)} تسک و ${toPersianDigits(p.counts.scheduleEvents)} برنامه است که با تایید شما هم‌زمان به سطل زباله منتقل می‌شوند.`
+                                : `آیا از حذف پروژه «${p.name}» مطمئن هستید؟`
+                            }
+                            confirmLabel="حذف شود"
                             onConfirm={() => archiveProjectAction(p.id, false)}
                           />
                         </div>
@@ -287,11 +294,16 @@ export function ProjectsWorkspace({
                         ویرایش
                       </Button>
                       <ConfirmDialog
-                        triggerLabel="بایگانی"
+                        triggerLabel="حذف"
+                        triggerIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
                         triggerVariant="ghost"
-                        title="بایگانی پروژه"
-                        description={`آیا از بایگانی پروژه «${p.name}» مطمئن هستید؟`}
-                        confirmLabel="بایگانی شود"
+                        title="حذف پروژه"
+                        description={
+                          p.counts.tasks > 0 || p.counts.scheduleEvents > 0
+                            ? `پروژه «${p.name}» دارای ${toPersianDigits(p.counts.tasks)} تسک و ${toPersianDigits(p.counts.scheduleEvents)} برنامه است که هم‌زمان به سطل زباله منتقل می‌شوند.`
+                            : `آیا از حذف پروژه «${p.name}» مطمئن هستید؟`
+                        }
+                        confirmLabel="حذف شود"
                         onConfirm={() => archiveProjectAction(p.id, false)}
                       />
                     </div>

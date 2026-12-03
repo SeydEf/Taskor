@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 
 interface ConfirmDialogProps {
-  triggerLabel: string;
+  triggerLabel?: string;
+  triggerIcon?: ReactNode;
+  triggerAriaLabel?: string;
+  triggerClassName?: string;
   triggerVariant?: "danger" | "outline" | "ghost" | "secondary";
   triggerSize?: "sm" | "md" | "icon";
   title: string;
@@ -16,6 +19,9 @@ interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   triggerLabel,
+  triggerIcon,
+  triggerAriaLabel,
+  triggerClassName,
   triggerVariant = "outline",
   triggerSize = "sm",
   title,
@@ -42,9 +48,16 @@ export function ConfirmDialog({
         type="button"
         variant={triggerVariant}
         size={triggerSize}
-        onClick={() => setOpen(true)}
+        className={triggerClassName}
+        aria-label={triggerAriaLabel ?? triggerLabel}
+        title={triggerAriaLabel ?? triggerLabel}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
       >
-        {triggerLabel}
+        {triggerIcon}
+        {triggerLabel && <span>{triggerLabel}</span>}
       </Button>
 
       {open && (

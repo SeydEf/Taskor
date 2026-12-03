@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { formatTehranTime } from "@/lib/jalali";
+import { formatJalaliAscii, formatTehranTime } from "@/lib/jalali";
+import { normalizePersianInput } from "@/lib/persian";
 import { getCalendarData } from "@/modules/schedule/service";
 import { CalendarWorkspace } from "./CalendarWorkspace";
 
@@ -64,6 +65,19 @@ export default async function CalendarPage({
         events: d.events.map((ev) => ({
           id: ev.id,
           title: ev.title,
+          description: ev.description,
+          projectId: ev.projectId,
+          taskId: ev.taskId,
+          teamId: ev.teamId,
+          location: ev.location,
+          eventDateJalali: formatJalaliAscii(ev.eventDate),
+          hasTime: Boolean(ev.startAt && ev.endAt),
+          startTime: ev.startAt
+            ? normalizePersianInput(formatTehranTime(ev.startAt))
+            : "09:00",
+          endTime: ev.endAt
+            ? normalizePersianInput(formatTehranTime(ev.endAt))
+            : "11:00",
           timeLabel:
             ev.startAt && ev.endAt
               ? `${formatTehranTime(ev.startAt)}-${formatTehranTime(ev.endAt)}`
@@ -72,6 +86,7 @@ export default async function CalendarPage({
           projectLabel: ev.project
             ? `${ev.project.name} (${ev.project.code})`
             : null,
+          assigneeIds: ev.assignees.map((a) => a.employee.id),
           assignees: ev.assignees.map(
             (a) => `${a.employee.firstName} ${a.employee.lastName}`
           ),

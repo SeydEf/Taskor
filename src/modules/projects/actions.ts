@@ -57,6 +57,11 @@ export async function archiveProjectAction(
   await archiveProject(session.sub, id);
   revalidatePath("/projects");
   revalidatePath(`/projects/${id}`);
+  revalidatePath("/tasks");
+  revalidatePath("/daily");
+  revalidatePath("/calendar");
+  revalidatePath("/capacity");
+  revalidatePath("/settings");
   revalidatePath("/");
   if (redirectToList) {
     redirect("/projects");

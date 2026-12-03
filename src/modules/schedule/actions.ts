@@ -138,5 +138,7 @@ export async function archiveScheduleEventAction(eventId: string): Promise<void>
   await archiveScheduleEvent(session.sub, eventId);
   revalidatePath("/daily");
   revalidatePath("/calendar");
+  revalidatePath("/capacity");
+  revalidatePath("/settings");
   revalidatePath("/");
 }

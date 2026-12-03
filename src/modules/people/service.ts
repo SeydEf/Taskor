@@ -215,6 +215,7 @@ export async function listTeams() {
     include: {
       lead: { select: { id: true, firstName: true, lastName: true } },
       members: {
+        where: { employee: { archivedAt: null } },
         include: {
           employee: {
             select: {

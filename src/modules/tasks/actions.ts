@@ -125,6 +125,9 @@ export async function archiveTaskAction(
   await archiveTask(session.sub, id);
   revalidatePath("/tasks");
   revalidatePath("/daily");
+  revalidatePath("/calendar");
+  revalidatePath("/capacity");
+  revalidatePath("/settings");
   revalidatePath("/");
   if (redirectToList(redirectToBoard)) {
     redirect("/tasks");

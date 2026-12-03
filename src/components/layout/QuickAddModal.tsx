@@ -103,6 +103,21 @@ export function QuickAddModal({ open, onClose, lookups }: QuickAddModalProps) {
             onCancel={onClose}
           />
         )}
+
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>دسترسی مستقیم:</span>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/projects" onClick={onClose} className="hover:text-blue-600">
+              پروژه جدید
+            </Link>
+            <Link href="/equipment" onClick={onClose} className="hover:text-blue-600">
+              ثبت تجهیز
+            </Link>
+            <Link href="/invoices" onClick={onClose} className="hover:text-blue-600">
+              ثبت فاکتور
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

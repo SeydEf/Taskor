@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CalendarPlus, Edit2, MapPin } from "lucide-react";
+import { ArrowRight, CalendarPlus, Edit2, MapPin, Trash2 } from "lucide-react";
 import { PRIORITY_LABELS, SCHEDULE_STATUS_LABELS } from "@/lib/labels";
+import { toPersianDigits } from "@/lib/persian";
 import { archiveTaskAction } from "@/modules/tasks/actions";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import {
@@ -117,12 +118,17 @@ export function TaskDetailWorkspace({
             <span>ویرایش</span>
           </Button>
           <ConfirmDialog
-            triggerLabel="بایگانی"
+            triggerLabel="حذف"
+            triggerIcon={<Trash2 className="h-4 w-4 text-rose-500" />}
             triggerVariant="outline"
             triggerSize="md"
-            title="بایگانی تسک"
-            description={`آیا از بایگانی تسک «${task.title}» مطمئن هستید؟`}
-            confirmLabel="بایگانی شود"
+            title="حذف تسک"
+            description={
+              scheduleEvents.length > 0
+                ? `آیا از حذف تسک «${task.title}» مطمئن هستید؟ ${toPersianDigits(scheduleEvents.length)} برنامه اجرایی متصل به آن نیز به سطل زباله منتقل می‌شوند.`
+                : `آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`
+            }
+            confirmLabel="حذف شود"
             onConfirm={() => archiveTaskAction(task.id, true)}
           />
         </div>

@@ -1,14 +1,17 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Trash2, X } from "lucide-react";
 import type { ScheduleStatus } from "@prisma/client";
 import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
+import { toPersianDigits } from "@/lib/persian";
 import {
+  archiveScheduleEventAction,
   saveScheduleEventAction,
   type ScheduleActionState,
 } from "@/modules/schedule/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
 import type { LookupOption } from "./TaskFormModal";
 
@@ -41,6 +44,23 @@ interface ScheduleEventFormBodyProps {
 
 const INITIAL_STATE: ScheduleActionState = {};
 
+interface CapacityPreviewItem {
+  employeeId: string;
+  employeeName: string;
+  isWorkingDay: boolean;
+  scheduledMinutes: number;
+  freeMinutes: number;
+  freeSlots: string[];
+  conflicts: { title: string; timeRange: string }[];
+}
+
+function formatMinutesLabel(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (m === 0) return `${toPersianDigits(h)} ساعت`;
+  return `${toPersianDigits(h)} ساعت و ${toPersianDigits(m)} دقیقه`;
+}
+
 export function ScheduleEventFormBody({
   projects,
   employees,
@@ -58,8 +78,54 @@ export function ScheduleEventFormBody({
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>(
     initial?.assigneeIds ?? []
   );
+  const [eventDate, setEventDate] = useState<string>(
+    initial?.eventDateJalali || defaultDateJalali
+  );
   const [hasTime, setHasTime] = useState<boolean>(initial?.hasTime ?? true);
+  const [startTime, setStartTime] = useState<string>(
+    initial?.startTime || "09:00"
+  );
+  const [endTime, setEndTime] = useState<string>(initial?.endTime || "11:00");
   const [confirmOverride, setConfirmOverride] = useState(false);
+  const [capacityPreview, setCapacityPreview] = useState<
+    CapacityPreviewItem[]
+  >([]);
+
+  useEffect(() => {
+    if (!eventDate || selectedAssignees.length === 0) {
+      setCapacityPreview([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      date: eventDate,
+      employeeIds: selectedAssignees.join(","),
+    });
+    if (hasTime && startTime && endTime) {
+      params.set("startTime", startTime);
+      params.set("endTime", endTime);
+    }
+    if (initial?.id) {
+      params.set("excludeEventId", initial.id);
+    }
+
+    const timer = setTimeout(() => {
+      fetch(`/api/capacity/check?${params.toString()}`, {
+        signal: controller.signal,
+      })
+        .then((r) => (r.ok ? r.json() : { items: [] }))
+        .then((json: { items?: CapacityPreviewItem[] }) => {
+          setCapacityPreview(json.items ?? []);
+        })
+        .catch(() => {});
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [eventDate, hasTime, startTime, endTime, selectedAssignees, initial?.id]);
 
   useEffect(() => {
     if (state.success) {
@@ -108,7 +174,11 @@ export function ScheduleEventFormBody({
           <JalaliDatePicker
             name="eventDate"
             required
-            defaultValue={initial?.eventDateJalali || defaultDateJalali}
+            value={eventDate}
+            onChange={(v) => {
+              setEventDate(v);
+              setConfirmOverride(false);
+            }}
           />
         </div>
 
@@ -147,7 +217,11 @@ export function ScheduleEventFormBody({
                 name="startTime"
                 dir="ltr"
                 className="text-left"
-                defaultValue={initial?.startTime || "09:00"}
+                value={startTime}
+                onChange={(e) => {
+                  setStartTime(e.target.value);
+                  setConfirmOverride(false);
+                }}
                 placeholder="09:00"
               />
             </div>
@@ -157,7 +231,11 @@ export function ScheduleEventFormBody({
                 name="endTime"
                 dir="ltr"
                 className="text-left"
-                defaultValue={initial?.endTime || "11:00"}
+                value={endTime}
+                onChange={(e) => {
+                  setEndTime(e.target.value);
+                  setConfirmOverride(false);
+                }}
                 placeholder="11:00"
               />
             </div>
@@ -192,6 +270,43 @@ export function ScheduleEventFormBody({
             })
           )}
         </div>
+
+        {capacityPreview.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] space-y-1.5 dark:border-slate-800 dark:bg-slate-800/50">
+            <p className="font-semibold text-slate-700 dark:text-slate-200">
+              وضعیت ظرفیت در این روز:
+            </p>
+            {capacityPreview.map((item) => (
+              <div key={item.employeeId} className="space-y-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-slate-800 dark:text-slate-100">
+                    {item.employeeName}
+                  </span>
+                  {item.isWorkingDay ? (
+                    <span className="text-slate-500 dark:text-slate-400">
+                      آزاد: {formatMinutesLabel(item.freeMinutes)}
+                      {item.freeSlots.length > 0
+                        ? ` (${item.freeSlots.map(toPersianDigits).join("، ")})`
+                        : " (پر)"}
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 dark:text-amber-400">
+                      روز غیرکاری
+                    </span>
+                  )}
+                </div>
+                {item.conflicts.length > 0 && (
+                  <p className="text-rose-600 dark:text-rose-400 font-medium">
+                    تداخل با:{" "}
+                    {item.conflicts
+                      .map((c) => `«${c.title}» (${c.timeRange})`)
+                      .join("، ")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -296,21 +411,40 @@ export function ScheduleEventFormBody({
         </div>
       )}
 
-      <div className="flex justify-end gap-2 pt-2">
-        {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            انصراف
+      <div className="flex items-center justify-between gap-2 pt-2">
+        <div>
+          {initial?.id && (
+            <ConfirmDialog
+              triggerLabel="حذف برنامه"
+              triggerIcon={<Trash2 className="h-3.5 w-3.5" />}
+              triggerVariant="ghost"
+              triggerClassName="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              title="حذف برنامه"
+              description={`آیا از حذف برنامه «${initial.title ?? ""}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
+              confirmLabel="حذف شود"
+              onConfirm={async () => {
+                await archiveScheduleEventAction(initial.id!);
+                onSuccess?.();
+              }}
+            />
+          )}
+        </div>
+        <div className="flex gap-2">
+          {onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              انصراف
+            </Button>
+          )}
+          <Button type="submit" disabled={pending}>
+            {pending
+              ? "در حال ذخیره..."
+              : confirmOverride
+                ? "ثبت با وجود تداخل"
+                : initial?.id
+                  ? "ذخیره تغییرات"
+                  : "ثبت برنامه"}
           </Button>
-        )}
-        <Button type="submit" disabled={pending}>
-          {pending
-            ? "در حال ذخیره..."
-            : confirmOverride
-              ? "ثبت با وجود تداخل"
-              : initial?.id
-                ? "ذخیره تغییرات"
-                : "ثبت برنامه"}
-        </Button>
+        </div>
       </div>
     </form>
   );
