@@ -10,11 +10,13 @@ import { formatJalaliDate } from "@/lib/jalali";
 import {
   EQUIPMENT_STATUS_LABELS,
   INVOICE_STATUS_LABELS,
+  PROJECT_STATUS_LABELS,
 } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
 import { getSession } from "@/modules/auth/session";
 import { listEquipment } from "@/modules/equipment/service";
 import { listInvoices } from "@/modules/invoices/service";
+import { getReportsData } from "@/modules/reports/service";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +133,68 @@ export async function GET(
       columns,
       result.items
     );
+  }
+
+  if (entity === "reports") {
+    const tab = sp.get("tab") || "employees";
+    const dateFrom = sp.get("dateFrom") || undefined;
+    const dateTo = sp.get("dateTo") || undefined;
+    const reports = await getReportsData(dateFrom, dateTo);
+    const rangeSubtitle = `بازه گزارش: ${toPersianDigits(reports.dateFrom)} تا ${toPersianDigits(reports.dateTo)}`;
+
+    if (tab === "projects") {
+      type Row = (typeof reports.projectReports)[number];
+      const columns: ExportColumn<Row>[] = [
+        { header: "کد پروژه", width: 14, getValue: (r) => r.code },
+        { header: "نام پروژه", width: 24, getValue: (r) => r.name },
+        { header: "وضعیت", width: 16, getValue: (r) => PROJECT_STATUS_LABELS[r.status].label },
+        { header: "کل تسک‌ها", width: 10, isNumeric: true, getValue: (r) => r.totalTasks },
+        { header: "تکمیل‌شده", width: 10, isNumeric: true, getValue: (r) => r.completedTasks },
+        { header: "عقب‌افتاده", width: 10, isNumeric: true, getValue: (r) => r.overdueTasks },
+        { header: "برنامه‌ها", width: 10, isNumeric: true, getValue: (r) => r.eventsInRange },
+        { header: "تجهیزات", width: 10, isNumeric: true, getValue: (r) => r.equipmentCount },
+        { header: "فاکتورها", width: 10, isNumeric: true, getValue: (r) => r.invoiceCount },
+      ];
+      return respondWithExport(format, "report-projects", "گزارش فعالیت پروژه‌ها", rangeSubtitle, columns, reports.projectReports);
+    }
+
+    if (tab === "equipment") {
+      type Row = (typeof reports.equipmentInRange)[number];
+      const columns: ExportColumn<Row>[] = [
+        { header: "کد رهگیری", width: 14, getValue: (r) => r.trackingCode },
+        { header: "نام تجهیز", width: 24, getValue: (r) => r.name },
+        { header: "وضعیت", width: 16, getValue: (r) => EQUIPMENT_STATUS_LABELS[r.status].label },
+        { header: "تعداد", width: 10, isNumeric: true, getValue: (r) => r.quantity },
+        { header: "تاریخ ورود", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
+        { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      ];
+      return respondWithExport(format, "report-equipment", "گزارش تجهیزات در بازه زمانی", rangeSubtitle, columns, reports.equipmentInRange);
+    }
+
+    if (tab === "invoices") {
+      type Row = (typeof reports.invoicesInRange)[number];
+      const columns: ExportColumn<Row>[] = [
+        { header: "شماره فاکتور", width: 14, getValue: (r) => r.invoiceNumber },
+        { header: "فروشنده", width: 22, getValue: (r) => r.vendor },
+        { header: "مبلغ (تومان)", width: 16, isNumeric: true, getValue: (r) => Number(r.amount) },
+        { header: "وضعیت", width: 18, getValue: (r) => INVOICE_STATUS_LABELS[r.status].label },
+        { header: "تاریخ دریافت", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
+        { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      ];
+      return respondWithExport(format, "report-invoices", "گزارش فاکتورها در بازه زمانی", rangeSubtitle, columns, reports.invoicesInRange);
+    }
+
+    type Row = (typeof reports.employeeReports)[number];
+    const columns: ExportColumn<Row>[] = [
+      { header: "نام نیرو", width: 22, getValue: (r) => r.name },
+      { header: "وضعیت", width: 12, getValue: (r) => (r.isActive ? "فعال" : "غیرفعال") },
+      { header: "تسک انجام‌شده", width: 14, isNumeric: true, getValue: (r) => r.completedTasks },
+      { header: "تسک باز", width: 12, isNumeric: true, getValue: (r) => r.openTasks },
+      { header: "عقب‌افتاده", width: 12, isNumeric: true, getValue: (r) => r.overdueTasks },
+      { header: "تعداد برنامه‌ها", width: 14, isNumeric: true, getValue: (r) => r.scheduledEvents },
+      { header: "ساعات برنامه‌ریزی‌شده", width: 18, isNumeric: true, getValue: (r) => r.scheduledHours },
+    ];
+    return respondWithExport(format, "report-employees", "گزارش عملکرد و مشغله نیروها", rangeSubtitle, columns, reports.employeeReports);
   }
 
   return NextResponse.json({ error: "نوع خروجی پشتیبانی نمی‌شود." }, { status: 400 });

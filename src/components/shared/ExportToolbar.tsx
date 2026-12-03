@@ -4,7 +4,7 @@ import { FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 
 interface ExportToolbarProps {
-  entity: "equipment" | "invoices";
+  entity: "equipment" | "invoices" | "reports";
   queryString?: string;
 }
 

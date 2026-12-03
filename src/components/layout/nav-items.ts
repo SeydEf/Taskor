@@ -28,7 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/team", label: "افراد و تیم‌ها", iconName: "Users", enabled: true },
   { href: "/equipment", label: "تجهیزات و تعمیرات", iconName: "Wrench", enabled: true },
   { href: "/invoices", label: "فاکتورها", iconName: "ReceiptText", enabled: true },
-  { href: "/activity", label: "تاریخچه عملیات", iconName: "History", enabled: false, phaseLabel: "فاز ۶" },
-  { href: "/reports", label: "گزارش‌ها", iconName: "BarChart3", enabled: false, phaseLabel: "فاز ۶" },
+  { href: "/activity", label: "تاریخچه عملیات", iconName: "History", enabled: true },
+  { href: "/reports", label: "گزارش‌ها", iconName: "BarChart3", enabled: true },
   { href: "/settings", label: "تنظیمات", iconName: "Settings", enabled: true },
 ];
