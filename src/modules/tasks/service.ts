@@ -45,7 +45,9 @@ export async function listKanbanData(filters: ListTasksFilters = {}) {
       : {}),
     ...(filters.unassignedOnly ? { assignees: { none: {} } } : {}),
     ...(filters.overdueOnly ? { status: { isCompleted: false } } : {}),
-    ...(Object.keys(deadlineFilter).length > 0 ? { deadline: deadlineFilter } : {}),
+    ...(Object.keys(deadlineFilter).length > 0
+      ? { deadline: deadlineFilter }
+      : {}),
     ...(filters.search
       ? {
           OR: [
@@ -70,7 +72,9 @@ export async function listKanbanData(filters: ListTasksFilters = {}) {
       include: {
         project: { select: { id: true, code: true, name: true } },
         team: { select: { id: true, name: true } },
-        status: { select: { id: true, slug: true, name: true, isCompleted: true } },
+        status: {
+          select: { id: true, slug: true, name: true, isCompleted: true },
+        },
         assignees: {
           include: {
             employee: {

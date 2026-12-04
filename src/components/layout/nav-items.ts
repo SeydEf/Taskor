@@ -20,12 +20,12 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "داشبورد", iconName: "LayoutDashboard", enabled: true },
+  { href: "/tasks", label: "وظایف", iconName: "KanbanSquare", enabled: true },
   { href: "/daily", label: "برنامه امروز", iconName: "CalendarCheck2", enabled: true },
   { href: "/calendar", label: "تقویم شمسی", iconName: "CalendarDays", enabled: true },
   { href: "/capacity", label: "ظرفیت نیروها", iconName: "Gauge", enabled: true },
-  { href: "/tasks", label: "وظایف و کانبان", iconName: "KanbanSquare", enabled: true },
-  { href: "/projects", label: "پروژه‌ها", iconName: "FolderKanban", enabled: true },
   { href: "/team", label: "افراد و تیم‌ها", iconName: "Users", enabled: true },
+  { href: "/projects", label: "پروژه‌ها", iconName: "FolderKanban", enabled: true },
   { href: "/equipment", label: "تجهیزات و تعمیرات", iconName: "Wrench", enabled: true },
   { href: "/invoices", label: "فاکتورها", iconName: "ReceiptText", enabled: true },
   { href: "/activity", label: "تاریخچه عملیات", iconName: "History", enabled: true },

@@ -24,6 +24,8 @@ import {
   Clock,
   Edit2,
   GripVertical,
+  LayoutGrid,
+  List,
   MapPin,
   Plus,
   Printer,
@@ -45,6 +47,7 @@ import {
   type EditableScheduleEvent,
 } from "@/components/shared/ScheduleEventModal";
 import type { LookupOption } from "@/components/shared/TaskFormModal";
+import { DailyKanbanBoard } from "./DailyKanbanBoard";
 
 export interface DailyEventItem {
   id: string;
@@ -82,6 +85,7 @@ export interface UnscheduledTaskItem {
 }
 
 interface DailyOperationsWorkspaceProps {
+  initialView: "timeline" | "kanban";
   currentJalali: string;
   currentWeekdayLabel: string;
   prevJalali: string;
@@ -281,6 +285,7 @@ function HourSlot({
 }
 
 export function DailyOperationsWorkspace({
+  initialView,
   currentJalali,
   currentWeekdayLabel,
   prevJalali,
@@ -297,6 +302,7 @@ export function DailyOperationsWorkspace({
   filters,
 }: DailyOperationsWorkspaceProps) {
   const router = useRouter();
+  const [viewMode, setViewMode] = useState<"timeline" | "kanban">(initialView);
   const [modal, setModal] = useState<{
     open: boolean;
     initial?: Partial<EditableScheduleEvent>;
@@ -316,9 +322,14 @@ export function DailyOperationsWorkspace({
     })
   );
 
-  function buildDayHref(jalaliDate: string) {
+  function buildDayHref(
+    jalaliDate: string,
+    overrideView?: "timeline" | "kanban"
+  ) {
     const params = new URLSearchParams();
     params.set("date", jalaliDate);
+    const activeView = overrideView ?? viewMode;
+    if (activeView === "kanban") params.set("view", "kanban");
     if (filters.employeeId) params.set("employeeId", filters.employeeId);
     if (filters.teamId) params.set("teamId", filters.teamId);
     if (filters.projectId) params.set("projectId", filters.projectId);
@@ -471,6 +482,33 @@ export function DailyOperationsWorkspace({
             />
           </div>
 
+          <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setViewMode("timeline")}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                viewMode === "timeline"
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>تایم‌لاین</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("kanban")}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                viewMode === "kanban"
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>برد کانبان</span>
+            </button>
+          </div>
+
           <Button
             type="button"
             variant="outline"
@@ -503,6 +541,7 @@ export function DailyOperationsWorkspace({
           className="grid grid-cols-1 sm:grid-cols-4 gap-2"
         >
           <input type="hidden" name="date" value={currentJalali} />
+          <input type="hidden" name="view" value={viewMode} />
           <Select name="employeeId" defaultValue={filters.employeeId}>
             <option value="">همه نیروها</option>
             {employees.map((e) => (
@@ -625,7 +664,63 @@ export function DailyOperationsWorkspace({
       </div>
 
       {/* Interactive Screen Layout */}
-      <div className="no-print grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+      <div className="no-print space-y-4">
+        {viewMode === "kanban" ? (
+          <div className="space-y-4">
+            <DailyKanbanBoard
+              todayEvents={allEventsToday}
+              overdueEvents={overdueEvents}
+              onEdit={openEdit}
+            />
+
+            {unscheduledTasks.length > 0 && (
+              <Card className="p-4 space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  تسک‌های بدون برنامه ({toPersianDigits(unscheduledTasks.length)})
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {unscheduledTasks.map((t) => (
+                    <div
+                      key={t.id}
+                      className="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5 dark:border-slate-800"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/tasks/${t.id}`}
+                          className="font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-200"
+                        >
+                          {t.title}
+                        </Link>
+                        {t.deadlineLabel && (
+                          <span className="shrink-0 text-slate-400">
+                            {t.deadlineLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-500">{t.projectLabel}</p>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-slate-400">
+                          {t.assigneeNames.join("، ") || "بدون مسئول"}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => scheduleTaskToday(t)}
+                        >
+                          <CalendarPlus className="h-3 w-3" />
+                          <span>زمان‌بندی امروز</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
         {/* Timeline (2 cols) */}
         <div className="xl:col-span-2 space-y-4">
           <Card className="p-4">
@@ -793,6 +888,8 @@ export function DailyOperationsWorkspace({
             )}
           </Card>
         </div>
+          </div>
+        )}
       </div>
 
       <ScheduleEventModal

@@ -130,7 +130,30 @@ export async function updateScheduleStatusAction(
   await updateScheduleStatus(session.sub, eventId, status);
   revalidatePath("/daily");
   revalidatePath("/calendar");
+  revalidatePath("/tasks");
+  revalidatePath("/capacity");
   revalidatePath("/");
+}
+
+export async function changeScheduleStatusAction(input: {
+  eventId: string;
+  status: ScheduleStatus;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireAdmin();
+  try {
+    await updateScheduleStatus(session.sub, input.eventId, input.status);
+    revalidatePath("/daily");
+    revalidatePath("/calendar");
+    revalidatePath("/tasks");
+    revalidatePath("/capacity");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "خطا در تغییر وضعیت برنامه.",
+    };
+  }
 }
 
 export async function archiveScheduleEventAction(eventId: string): Promise<void> {
@@ -138,6 +161,7 @@ export async function archiveScheduleEventAction(eventId: string): Promise<void>
   await archiveScheduleEvent(session.sub, eventId);
   revalidatePath("/daily");
   revalidatePath("/calendar");
+  revalidatePath("/tasks");
   revalidatePath("/capacity");
   revalidatePath("/settings");
   revalidatePath("/");

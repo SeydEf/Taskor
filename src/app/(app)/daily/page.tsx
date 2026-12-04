@@ -17,12 +17,14 @@ export default async function DailyPage({
 }: {
   searchParams: Promise<{
     date?: string;
+    view?: string;
     employeeId?: string;
     teamId?: string;
     projectId?: string;
   }>;
 }) {
   const params = await searchParams;
+  const initialView = params.view === "kanban" ? "kanban" : "timeline";
   const filters = {
     employeeId: params.employeeId || "",
     teamId: params.teamId || "",
@@ -97,6 +99,7 @@ export default async function DailyPage({
 
   return (
     <DailyOperationsWorkspace
+      initialView={initialView}
       currentJalali={daily.currentJalali}
       currentWeekdayLabel={formatJalaliWeekday(daily.anchorDate)}
       prevJalali={daily.prevJalali}

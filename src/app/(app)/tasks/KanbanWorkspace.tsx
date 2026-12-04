@@ -45,12 +45,12 @@ import {
 } from "@/modules/tasks/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 import {
   TaskFormModal,
   type LookupOption,
   type TaskStatusOption,
 } from "@/components/shared/TaskFormModal";
+import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 
 export interface KanbanTaskItem {
   id: string;
@@ -645,7 +645,13 @@ export function KanbanWorkspace({
                         : "بدون مسئول"}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <span className={t.isOverdue ? "text-rose-600 font-medium" : "text-slate-500"}>
+                      <span
+                        className={
+                          t.isOverdue
+                            ? "text-rose-600 font-medium"
+                            : "text-slate-500"
+                        }
+                      >
                         {t.deadlineLabel ?? "—"}
                       </span>
                     </td>
