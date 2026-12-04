@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -19,8 +19,10 @@ import {
   AlertTriangle,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Edit2,
   GripVertical,
@@ -107,28 +109,21 @@ interface DailyOperationsWorkspaceProps {
 }
 
 const TIMELINE_HOURS = Array.from({ length: 15 }, (_, i) => i + 7); // 07:00 .. 21:00
+const TIMELINE_EXPANDED_STORAGE_KEY = "taskor:daily-timeline-expanded";
 
-function DraggableEventCard({
+function DailyEventCard({
   ev,
   onEdit,
+  dragHandle,
 }: {
   ev: DailyEventItem;
   onEdit: (ev: DailyEventItem) => void;
+  dragHandle?: ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({ id: ev.id });
-
-  const style = {
-    transform: CSS.Translate.toString(transform),
-    opacity: isDragging ? 0.5 : 1,
-  };
-
   const st = SCHEDULE_STATUS_LABELS[ev.status];
 
   return (
     <div
-      ref={setNodeRef}
-      style={style}
       className={`rounded-xl border bg-white p-3 shadow-2xs dark:bg-slate-900 ${
         ev.hasConflict
           ? "border-rose-400 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-950/20"
@@ -226,6 +221,34 @@ function DraggableEventCard({
             confirmLabel="حذف شود"
             onConfirm={() => archiveScheduleEventAction(ev.id)}
           />
+          {dragHandle}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DraggableEventCard({
+  ev,
+  onEdit,
+}: {
+  ev: DailyEventItem;
+  onEdit: (ev: DailyEventItem) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({ id: ev.id });
+
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <DailyEventCard
+        ev={ev}
+        onEdit={onEdit}
+        dragHandle={
           <button
             type="button"
             {...attributes}
@@ -235,8 +258,8 @@ function DraggableEventCard({
           >
             <GripVertical className="h-4 w-4" />
           </button>
-        </div>
-      </div>
+        }
+      />
     </div>
   );
 }
@@ -303,6 +326,32 @@ export function DailyOperationsWorkspace({
 }: DailyOperationsWorkspaceProps) {
   const router = useRouter();
   const [viewMode, setViewMode] = useState<"timeline" | "kanban">(initialView);
+  const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(TIMELINE_EXPANDED_STORAGE_KEY) === "1") {
+        setIsTimelineExpanded(true);
+      }
+    } catch {
+      // Ignore storage read failures
+    }
+  }, []);
+
+  function toggleTimelineExpanded() {
+    setIsTimelineExpanded((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(
+          TIMELINE_EXPANDED_STORAGE_KEY,
+          next ? "1" : "0"
+        );
+      } catch {
+        // Ignore storage write failures
+      }
+      return next;
+    });
+  }
   const [modal, setModal] = useState<{
     open: boolean;
     initial?: Partial<EditableScheduleEvent>;
@@ -724,62 +773,130 @@ export function DailyOperationsWorkspace({
         {/* Timeline (2 cols) */}
         <div className="xl:col-span-2 space-y-4">
           <Card className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                برنامه‌های زمان‌بندی‌شده ({toPersianDigits(timedEvents.length)})
-              </h2>
-              <span className="text-xs text-slate-400">
-                برای تغییر ساعت، کارت را روی ردیف ساعت بکشید
-              </span>
-            </div>
-
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-              <div>
-                {TIMELINE_HOURS.map((hour) => (
-                  <HourSlot
-                    key={hour}
-                    hour={hour}
-                    events={eventsForHour(hour)}
-                    onEdit={openEdit}
-                    onAddAtHour={openAddAtHour}
-                  />
-                ))}
-              </div>
-
-              {/* Untimed Events */}
-              <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    برنامه‌های بدون ساعت مشخص ({toPersianDigits(untimedEvents.length)})
-                  </h3>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setModal({
-                        open: true,
-                        initial: { eventDateJalali: currentJalali, hasTime: false },
-                      })
-                    }
-                  >
-                    + ثبت بدون ساعت
-                  </Button>
-                </div>
-
-                {untimedEvents.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-2">
-                    برنامه‌ای بدون ساعت مشخص برای این روز ثبت نشده است.
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="space-y-0.5">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  برنامه‌های زمان‌بندی‌شده ({toPersianDigits(timedEvents.length)})
+                </h2>
+                {isTimelineExpanded && (
+                  <p className="text-xs text-slate-400">
+                    برای تغییر ساعت، کارت را روی ردیف ساعت بکشید
                   </p>
-                ) : (
-                  <div className="space-y-2">
-                    {untimedEvents.map((ev) => (
-                      <DraggableEventCard key={ev.id} ev={ev} onEdit={openEdit} />
-                    ))}
-                  </div>
                 )}
               </div>
-            </DndContext>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={isTimelineExpanded}
+                onClick={toggleTimelineExpanded}
+              >
+                {isTimelineExpanded ? (
+                  <>
+                    <ChevronUp className="h-4 w-4" />
+                    <span>بستن تایم‌لاین ساعتی</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-4 w-4" />
+                    <span>باز کردن تایم‌لاین ساعتی (۰۷ تا ۲۱)</span>
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {(() => {
+              const untimedSection = (
+                <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      برنامه‌های بدون ساعت مشخص ({toPersianDigits(untimedEvents.length)})
+                    </h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setModal({
+                          open: true,
+                          initial: { eventDateJalali: currentJalali, hasTime: false },
+                        })
+                      }
+                    >
+                      + ثبت بدون ساعت
+                    </Button>
+                  </div>
+
+                  {untimedEvents.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">
+                      برنامه‌ای بدون ساعت مشخص برای این روز ثبت نشده است.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {untimedEvents.map((ev) =>
+                        isTimelineExpanded ? (
+                          <DraggableEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                        ) : (
+                          <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                        )
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+
+              if (isTimelineExpanded) {
+                return (
+                  <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+                    <div>
+                      {TIMELINE_HOURS.map((hour) => (
+                        <HourSlot
+                          key={hour}
+                          hour={hour}
+                          events={eventsForHour(hour)}
+                          onEdit={openEdit}
+                          onAddAtHour={openAddAtHour}
+                        />
+                      ))}
+                    </div>
+                    {untimedSection}
+                  </DndContext>
+                );
+              }
+
+              return (
+                <>
+                  {timedEvents.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center space-y-2 dark:border-slate-800">
+                      <p className="text-xs text-slate-400">
+                        برنامه ساعت‌داری برای این روز ثبت نشده است.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setModal({
+                            open: true,
+                            initial: { eventDateJalali: currentJalali, hasTime: true },
+                          })
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>ثبت برنامه ساعت‌دار</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {timedEvents.map((ev) => (
+                        <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                      ))}
+                    </div>
+                  )}
+                  {untimedSection}
+                </>
+              );
+            })()}
           </Card>
         </div>
 
