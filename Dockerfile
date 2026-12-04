@@ -14,13 +14,13 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate
 RUN npm run build
-RUN ./node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node \
-    --external:@prisma/client --outfile=prisma/seed.mjs
+RUN ./node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node --format=cjs \
+    --external:@prisma/client --outfile=prisma/seed.cjs
 
 # One-shot job: full node_modules, so the Prisma CLI has all its dependencies
 FROM builder AS migrator
 ENV NODE_ENV=production
-CMD ["sh", "-c", "npx prisma migrate deploy && node ./prisma/seed.mjs"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node ./prisma/seed.cjs"]
 
 FROM base AS runner
 WORKDIR /app
