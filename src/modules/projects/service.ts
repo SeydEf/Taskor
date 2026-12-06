@@ -1,6 +1,6 @@
-import type { Priority, Prisma, ProjectStatus } from "@prisma/client";
+import type { Priority, Prisma, Project, ProjectStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { parseJalaliToUtc } from "@/lib/jalali";
+import { formatJalaliAscii, parseJalaliToUtc } from "@/lib/jalali";
 import { logActivity } from "@/modules/activity/service";
 import type { ProjectInput } from "./validators";
 
@@ -10,6 +10,27 @@ export interface ListProjectsParams {
   priority?: Priority | "ALL";
   page?: number;
   pageSize?: number;
+}
+
+function buildProjectSnapshot(p: Project) {
+  return {
+    id: p.id,
+    code: p.code,
+    name: p.name,
+    clientName: p.clientName,
+    projectType: p.projectType,
+    address: p.address,
+    description: p.description,
+    startDateJalali: p.startDate ? formatJalaliAscii(p.startDate) : "",
+    expectedEndDateJalali: p.expectedEndDate
+      ? formatJalaliAscii(p.expectedEndDate)
+      : "",
+    actualEndDateJalali: p.actualEndDate
+      ? formatJalaliAscii(p.actualEndDate)
+      : "",
+    status: p.status,
+    priority: p.priority,
+  };
 }
 
 export async function listProjects({
@@ -180,12 +201,7 @@ export async function createProject(actorId: string, input: ProjectInput) {
       entityId: project.id,
       action: "CREATED",
       description: `ثبت پروژه جدید: ${project.name} (${project.code})`,
-      newData: {
-        code: project.code,
-        name: project.name,
-        clientName: project.clientName,
-        status: project.status,
-      },
+      newData: buildProjectSnapshot(project),
     });
 
     return project;
@@ -239,18 +255,8 @@ export async function updateProject(
         existing.status !== updated.status
           ? `تغییر وضعیت پروژه «${updated.name}»`
           : `ویرایش پروژه «${updated.name}»`,
-      oldData: {
-        code: existing.code,
-        name: existing.name,
-        status: existing.status,
-        priority: existing.priority,
-      },
-      newData: {
-        code: updated.code,
-        name: updated.name,
-        status: updated.status,
-        priority: updated.priority,
-      },
+      oldData: buildProjectSnapshot(existing),
+      newData: buildProjectSnapshot(updated),
     });
 
     return updated;
@@ -287,9 +293,9 @@ export async function archiveProject(actorId: string, id: string) {
       entityId: updated.id,
       action: "DELETED",
       description: `حذف پروژه «${updated.name}» (${updated.code}) به‌همراه ${archivedTasks.count} تسک و ${archivedEvents.count} برنامه متصل`,
-      oldData: { status: existing.status },
+      oldData: buildProjectSnapshot(existing),
       newData: {
-        status: "ARCHIVED",
+        ...buildProjectSnapshot(updated),
         cascadedTasks: archivedTasks.count,
         cascadedEvents: archivedEvents.count,
       },

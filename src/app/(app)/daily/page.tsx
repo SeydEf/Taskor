@@ -31,7 +31,7 @@ export default async function DailyPage({
     projectId: params.projectId || "",
   };
 
-  const [daily, projects, employees, teams, openTasks] = await Promise.all([
+  const [daily, projects, employees, teams, statuses] = await Promise.all([
     getDailyOperationsData(params.date, {
       employeeId: filters.employeeId || undefined,
       teamId: filters.teamId || undefined,
@@ -52,12 +52,7 @@ export default async function DailyPage({
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.task.findMany({
-      where: { archivedAt: null, status: { isCompleted: false } },
-      orderBy: { createdAt: "desc" },
-      take: 60,
-      select: { id: true, title: true },
-    }),
+    db.taskStatus.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
   const conflictSet = new Set(daily.conflictingEventIds);
@@ -73,8 +68,6 @@ export default async function DailyPage({
       description: ev.description,
       projectId: ev.project?.id ?? null,
       projectLabel: ev.project ? `${ev.project.name} (${ev.project.code})` : null,
-      taskId: ev.task?.id ?? null,
-      taskTitle: ev.task?.title ?? null,
       teamId: ev.team?.id ?? null,
       teamName: ev.team?.name ?? null,
       location: ev.location,
@@ -89,6 +82,9 @@ export default async function DailyPage({
         : "11:00",
       startHour,
       status: ev.status,
+      priority: ev.priority,
+      color: ev.color,
+      sortOrder: ev.sortOrder,
       assigneeIds: ev.assignees.map((a) => a.employee.id),
       assigneeNames: ev.assignees.map(
         (a) => `${a.employee.firstName} ${a.employee.lastName}`
@@ -108,19 +104,6 @@ export default async function DailyPage({
       timedEvents={daily.timedEvents.map(serializeEvent)}
       untimedEvents={daily.untimedEvents.map(serializeEvent)}
       overdueEvents={daily.overdueEvents.map(serializeEvent)}
-      unscheduledTasks={daily.unscheduledTasks.map((t) => ({
-        id: t.id,
-        title: t.title,
-        projectId: t.project.id,
-        projectLabel: `${t.project.name} (${t.project.code})`,
-        teamId: t.teamId,
-        location: t.location,
-        deadlineLabel: t.deadline ? formatJalaliDate(t.deadline) : null,
-        assigneeIds: t.assignees.map((a) => a.employee.id),
-        assigneeNames: t.assignees.map(
-          (a) => `${a.employee.firstName} ${a.employee.lastName}`
-        ),
-      }))}
       projects={projects.map((p) => ({
         id: p.id,
         label: `${p.name} (${p.code})`,
@@ -130,7 +113,11 @@ export default async function DailyPage({
         label: `${e.firstName} ${e.lastName}`,
       }))}
       teams={teams.map((t) => ({ id: t.id, label: t.name }))}
-      tasks={openTasks.map((t) => ({ id: t.id, label: t.title }))}
+      statuses={statuses.map((s) => ({
+        id: s.id,
+        name: s.name,
+        color: s.color,
+      }))}
       filters={filters}
     />
   );

@@ -1,6 +1,10 @@
-import type { Priority, Prisma } from "@prisma/client";
+import type { Priority, Prisma, Task } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getTehranDayBounds, parseJalaliToUtc } from "@/lib/jalali";
+import {
+  formatJalaliAscii,
+  getTehranDayBounds,
+  parseJalaliToUtc,
+} from "@/lib/jalali";
 import { logActivity } from "@/modules/activity/service";
 import type { MoveTaskInput, TaskInput } from "./validators";
 
@@ -14,6 +18,23 @@ export interface ListTasksFilters {
   unassignedOnly?: boolean;
   deadlineFrom?: string;
   deadlineTo?: string;
+}
+
+function buildTaskSnapshot(t: Task, assigneeIds: string[]) {
+  return {
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    projectId: t.projectId,
+    teamId: t.teamId,
+    statusId: t.statusId,
+    priority: t.priority,
+    color: t.color,
+    location: t.location,
+    startDateJalali: t.startDate ? formatJalaliAscii(t.startDate) : "",
+    deadlineJalali: t.deadline ? formatJalaliAscii(t.deadline) : "",
+    assigneeIds: [...assigneeIds].sort(),
+  };
 }
 
 export async function listKanbanData(filters: ListTasksFilters = {}) {
@@ -82,9 +103,6 @@ export async function listKanbanData(filters: ListTasksFilters = {}) {
             },
           },
         },
-        _count: {
-          select: { scheduleEvents: { where: { archivedAt: null } } },
-        },
       },
     }),
   ]);
@@ -103,19 +121,6 @@ export async function getTaskDetail(id: string) {
         include: {
           employee: {
             select: { id: true, firstName: true, lastName: true, jobTitle: true },
-          },
-        },
-      },
-      scheduleEvents: {
-        where: { archivedAt: null },
-        orderBy: [{ eventDate: "desc" }, { startAt: "asc" }],
-        include: {
-          assignees: {
-            include: {
-              employee: {
-                select: { id: true, firstName: true, lastName: true },
-              },
-            },
           },
         },
       },
@@ -187,12 +192,7 @@ export async function createTask(actorId: string, input: TaskInput) {
       entityId: task.id,
       action: "CREATED",
       description: `ثبت تسک جدید: ${task.title}`,
-      newData: {
-        title: task.title,
-        projectId: task.projectId,
-        status: status.name,
-        priority: task.priority,
-      },
+      newData: buildTaskSnapshot(task, input.assigneeIds),
     });
 
     return task;
@@ -277,18 +277,8 @@ export async function updateTask(
       entityId: updated.id,
       action,
       description: `به‌روزرسانی تسک: ${updated.title}`,
-      oldData: {
-        status: existing.status.name,
-        priority: existing.priority,
-        deadline: existing.deadline?.toISOString() ?? null,
-        assigneeIds: prevAssignees,
-      },
-      newData: {
-        status: targetStatus.name,
-        priority: updated.priority,
-        deadline: updated.deadline?.toISOString() ?? null,
-        assigneeIds: nextAssignees,
-      },
+      oldData: buildTaskSnapshot(existing, prevAssignees),
+      newData: buildTaskSnapshot(updated, nextAssignees),
     });
 
     return updated;
@@ -310,7 +300,7 @@ export async function moveTask(actorId: string, input: MoveTaskInput) {
   return db.$transaction(async (tx) => {
     const task = await tx.task.findUnique({
       where: { id: input.taskId },
-      include: { status: true },
+      include: { status: true, assignees: true },
     });
     if (!task || task.archivedAt) {
       throw new Error("تسک مورد نظر یافت نشد.");
@@ -343,16 +333,19 @@ export async function moveTask(actorId: string, input: MoveTaskInput) {
       completedAt = null;
     }
 
+    const taskAssignees = task.assignees.map((a) => a.employeeId);
+    let movedTaskRecord = task;
     for (let idx = 0; idx < newOrder.length; idx++) {
       const id = newOrder[idx];
       if (id === task.id) {
-        await tx.task.update({
+        movedTaskRecord = await tx.task.update({
           where: { id },
           data: {
             statusId: targetStatus.id,
             sortOrder: idx,
             completedAt,
           },
+          include: { status: true, assignees: true },
         });
       } else {
         const current = columnTasks.find((t) => t.id === id);
@@ -373,25 +366,29 @@ export async function moveTask(actorId: string, input: MoveTaskInput) {
       description: statusChanged
         ? `جابه‌جایی تسک «${task.title}» به ستون «${targetStatus.name}»`
         : `تغییر ترتیب تسک «${task.title}» در ستون «${targetStatus.name}»`,
-      oldData: { status: task.status.name, sortOrder: task.sortOrder },
-      newData: { status: targetStatus.name, sortOrder: input.targetIndex },
+      oldData: {
+        ...buildTaskSnapshot(task, taskAssignees),
+        sortOrder: task.sortOrder,
+      },
+      newData: {
+        ...buildTaskSnapshot(movedTaskRecord, taskAssignees),
+        sortOrder: input.targetIndex,
+      },
     });
   });
 }
 
 export async function archiveTask(actorId: string, id: string) {
   return db.$transaction(async (tx) => {
-    const existing = await tx.task.findUnique({ where: { id } });
+    const existing = await tx.task.findUnique({
+      where: { id },
+      include: { assignees: true },
+    });
     if (!existing || existing.archivedAt) {
       throw new Error("تسک مورد نظر یافت نشد.");
     }
 
     const now = new Date();
-    const archivedEvents = await tx.scheduleEvent.updateMany({
-      where: { taskId: id, archivedAt: null },
-      data: { archivedAt: now },
-    });
-
     const updated = await tx.task.update({
       where: { id },
       data: { archivedAt: now },
@@ -402,8 +399,11 @@ export async function archiveTask(actorId: string, id: string) {
       entityType: "TASK",
       entityId: updated.id,
       action: "DELETED",
-      description: `حذف تسک «${updated.title}»${archivedEvents.count > 0 ? ` به‌همراه ${archivedEvents.count} برنامه متصل` : ""}`,
-      newData: { cascadedEvents: archivedEvents.count },
+      description: `حذف تسک «${updated.title}»`,
+      oldData: buildTaskSnapshot(
+        existing,
+        existing.assignees.map((a) => a.employeeId)
+      ),
     });
 
     return updated;

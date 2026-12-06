@@ -14,10 +14,9 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import type { ScheduleStatus } from "@prisma/client";
+import type { Priority, ScheduleStatus } from "@prisma/client";
 import {
   AlertTriangle,
-  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -33,8 +32,9 @@ import {
   Printer,
   Trash2,
 } from "lucide-react";
-import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
+import { PRIORITY_LABELS, SCHEDULE_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import {
   archiveScheduleEventAction,
   rescheduleEventHourAction,
@@ -43,12 +43,16 @@ import {
 } from "@/modules/schedule/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { Badge, Button, Card, Select } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   ScheduleEventModal,
   type EditableScheduleEvent,
 } from "@/components/shared/ScheduleEventModal";
-import type { LookupOption } from "@/components/shared/TaskFormModal";
+import type {
+  LookupOption,
+  TaskStatusOption,
+} from "@/components/shared/TaskFormModal";
 import { DailyKanbanBoard } from "./DailyKanbanBoard";
 
 export interface DailyEventItem {
@@ -57,8 +61,6 @@ export interface DailyEventItem {
   description: string | null;
   projectId: string | null;
   projectLabel: string | null;
-  taskId: string | null;
-  taskTitle: string | null;
   teamId: string | null;
   teamName: string | null;
   location: string | null;
@@ -69,21 +71,12 @@ export interface DailyEventItem {
   endTime: string;
   startHour: number | null;
   status: ScheduleStatus;
+  priority: Priority;
+  color: string | null;
+  sortOrder: number;
   assigneeIds: string[];
   assigneeNames: string[];
   hasConflict: boolean;
-}
-
-export interface UnscheduledTaskItem {
-  id: string;
-  title: string;
-  projectId: string;
-  projectLabel: string;
-  teamId: string | null;
-  location: string | null;
-  deadlineLabel: string | null;
-  assigneeIds: string[];
-  assigneeNames: string[];
 }
 
 interface DailyOperationsWorkspaceProps {
@@ -96,11 +89,10 @@ interface DailyOperationsWorkspaceProps {
   timedEvents: DailyEventItem[];
   untimedEvents: DailyEventItem[];
   overdueEvents: DailyEventItem[];
-  unscheduledTasks: UnscheduledTaskItem[];
   projects: LookupOption[];
   employees: LookupOption[];
   teams: LookupOption[];
-  tasks: LookupOption[];
+  statuses: TaskStatusOption[];
   filters: {
     employeeId: string;
     teamId: string;
@@ -121,22 +113,32 @@ function DailyEventCard({
   dragHandle?: ReactNode;
 }) {
   const st = SCHEDULE_STATUS_LABELS[ev.status];
+  const pr = PRIORITY_LABELS[ev.priority];
 
   return (
     <div
-      className={`rounded-xl border bg-white p-3 shadow-2xs dark:bg-slate-900 ${
-        ev.hasConflict
-          ? "border-rose-400 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-950/20"
-          : "border-slate-200 dark:border-slate-800"
-      }`}
+      className={`rounded-xl border bg-white p-3 shadow-2xs dark:bg-slate-900 ${ev.hasConflict
+        ? "border-rose-400 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-950/20"
+        : "border-slate-200 dark:border-slate-800"
+        }`}
     >
+      {ev.color && (
+        <div
+          className="mb-2 h-1 w-full rounded-full"
+          style={{ backgroundColor: ev.color }}
+        />
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-bold text-sm text-slate-900 dark:text-white">
+            <Link
+              href={`/schedule/${ev.id}`}
+              className="font-bold text-sm text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+            >
               {ev.title}
-            </span>
+            </Link>
             <Badge className={`text-[11px] ${st.className}`}>{st.label}</Badge>
+            <Badge className={`text-[11px] ${pr.className}`}>{pr.label}</Badge>
             {ev.hasConflict && (
               <Badge className="text-[11px] bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 gap-1">
                 <AlertTriangle className="h-3 w-3" />
@@ -146,12 +148,12 @@ function DailyEventCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              {ev.hasTime
-                ? `${toPersianDigits(ev.startTime)} تا ${toPersianDigits(ev.endTime)}`
-                : "بدون ساعت مشخص"}
-            </span>
+            {ev.hasTime && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {`${toPersianDigits(ev.startTime)} تا ${toPersianDigits(ev.endTime)}`}
+              </span>
+            )}
             {ev.projectLabel && <span>{ev.projectLabel}</span>}
             {ev.location && (
               <span className="inline-flex items-center gap-1">
@@ -160,18 +162,6 @@ function DailyEventCard({
               </span>
             )}
           </div>
-
-          {ev.taskId && ev.taskTitle && (
-            <p className="text-xs">
-              تسک:{" "}
-              <Link
-                href={`/tasks/${ev.taskId}`}
-                className="text-blue-600 hover:underline dark:text-blue-400"
-              >
-                {ev.taskTitle}
-              </Link>
-            </p>
-          )}
 
           {ev.assigneeNames.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-1">
@@ -281,9 +271,8 @@ function HourSlot({
   return (
     <div
       ref={setNodeRef}
-      className={`flex gap-3 border-b border-slate-100 py-2.5 px-2 transition-colors dark:border-slate-800/80 ${
-        isOver ? "bg-blue-50/70 dark:bg-blue-950/30 rounded-xl" : ""
-      }`}
+      className={`flex gap-3 border-b border-slate-100 py-2.5 px-2 transition-colors dark:border-slate-800/80 ${isOver ? "bg-blue-50/70 dark:bg-blue-950/30 rounded-xl" : ""
+        }`}
     >
       <div className="w-16 shrink-0 flex flex-col items-start justify-between">
         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -317,11 +306,10 @@ export function DailyOperationsWorkspace({
   timedEvents,
   untimedEvents,
   overdueEvents,
-  unscheduledTasks,
   projects,
   employees,
   teams,
-  tasks,
+  statuses,
   filters,
 }: DailyOperationsWorkspaceProps) {
   const router = useRouter();
@@ -364,6 +352,15 @@ export function DailyOperationsWorkspace({
   } | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
 
+  const liveFilters = useLiveFilters({
+    basePath: "/daily",
+    initialFilters: filters,
+    fixedParams: {
+      date: currentJalali,
+      view: viewMode === "kanban" ? "kanban" : undefined,
+    },
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, {
@@ -393,7 +390,6 @@ export function DailyOperationsWorkspace({
         title: ev.title,
         description: ev.description,
         projectId: ev.projectId,
-        taskId: ev.taskId,
         teamId: ev.teamId,
         location: ev.location,
         eventDateJalali: ev.eventDateJalali,
@@ -401,6 +397,8 @@ export function DailyOperationsWorkspace({
         startTime: ev.startTime,
         endTime: ev.endTime,
         status: ev.status,
+        priority: ev.priority,
+        color: ev.color,
         assigneeIds: ev.assigneeIds,
       },
     });
@@ -416,24 +414,6 @@ export function DailyOperationsWorkspace({
         hasTime: true,
         startTime,
         endTime,
-      },
-    });
-  }
-
-  function scheduleTaskToday(t: UnscheduledTaskItem) {
-    setModal({
-      open: true,
-      initial: {
-        title: t.title,
-        projectId: t.projectId,
-        taskId: t.id,
-        teamId: t.teamId,
-        location: t.location,
-        assigneeIds: t.assigneeIds,
-        eventDateJalali: currentJalali,
-        hasTime: true,
-        startTime: "09:00",
-        endTime: "11:00",
       },
     });
   }
@@ -535,11 +515,10 @@ export function DailyOperationsWorkspace({
             <button
               type="button"
               onClick={() => setViewMode("timeline")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                viewMode === "timeline"
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${viewMode === "timeline"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 dark:text-slate-300"
+                }`}
             >
               <List className="h-3.5 w-3.5" />
               <span>تایم‌لاین</span>
@@ -547,11 +526,10 @@ export function DailyOperationsWorkspace({
             <button
               type="button"
               onClick={() => setViewMode("kanban")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                viewMode === "kanban"
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${viewMode === "kanban"
+                ? "bg-blue-600 text-white"
+                : "text-slate-600 dark:text-slate-300"
+                }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>برد کانبان</span>
@@ -572,7 +550,7 @@ export function DailyOperationsWorkspace({
             onClick={() =>
               setModal({
                 open: true,
-                initial: { eventDateJalali: currentJalali, hasTime: true },
+                initial: { eventDateJalali: currentJalali, hasTime: false },
               })
             }
           >
@@ -584,14 +562,14 @@ export function DailyOperationsWorkspace({
 
       {/* Filters */}
       <Card className="no-print p-3">
-        <form
-          method="GET"
-          action="/daily"
-          className="grid grid-cols-1 sm:grid-cols-4 gap-2"
-        >
-          <input type="hidden" name="date" value={currentJalali} />
-          <input type="hidden" name="view" value={viewMode} />
-          <Select name="employeeId" defaultValue={filters.employeeId}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <Select
+            name="employeeId"
+            value={liveFilters.values.employeeId}
+            onChange={(e) =>
+              liveFilters.setImmediate("employeeId", e.target.value)
+            }
+          >
             <option value="">همه نیروها</option>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
@@ -599,7 +577,11 @@ export function DailyOperationsWorkspace({
               </option>
             ))}
           </Select>
-          <Select name="teamId" defaultValue={filters.teamId}>
+          <Select
+            name="teamId"
+            value={liveFilters.values.teamId}
+            onChange={(e) => liveFilters.setImmediate("teamId", e.target.value)}
+          >
             <option value="">همه تیم‌ها</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -607,26 +589,26 @@ export function DailyOperationsWorkspace({
               </option>
             ))}
           </Select>
-          <Select name="projectId" defaultValue={filters.projectId}>
-            <option value="">همه پروژه‌ها</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-          <div className="flex gap-2">
-            <Button type="submit" variant="secondary" className="flex-1">
-              اعمال فیلتر
-            </Button>
-            <Link
-              href={`/daily?date=${currentJalali}`}
-              className="inline-flex h-10 items-center px-3 text-xs text-slate-500 hover:text-slate-700"
+          <SearchableSelect
+            name="projectId"
+            options={projects}
+            value={liveFilters.values.projectId}
+            emptyLabel="همه پروژه‌ها"
+            placeholder="جست‌وجوی پروژه..."
+            onChange={(val) => liveFilters.setImmediate("projectId", val)}
+          />
+        </div>
+        {liveFilters.hasActiveFilters && (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={liveFilters.clearFilters}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
             >
-              پاک‌کردن
-            </Link>
+              پاک‌کردن فیلترها
+            </button>
           </div>
-        </form>
+        )}
       </Card>
 
       {/* Conflict Alert Banners */}
@@ -694,7 +676,7 @@ export function DailyOperationsWorkspace({
                 <td className="border border-slate-300 p-2">
                   {ev.hasTime
                     ? `${toPersianDigits(ev.startTime)} - ${toPersianDigits(ev.endTime)}`
-                    : "بدون ساعت"}
+                    : "—"}
                 </td>
                 <td className="border border-slate-300 p-2 font-medium">{ev.title}</td>
                 <td className="border border-slate-300 p-2">
@@ -715,296 +697,204 @@ export function DailyOperationsWorkspace({
       {/* Interactive Screen Layout */}
       <div className="no-print space-y-4">
         {viewMode === "kanban" ? (
-          <div className="space-y-4">
-            <DailyKanbanBoard
-              todayEvents={allEventsToday}
-              overdueEvents={overdueEvents}
-              onEdit={openEdit}
-            />
-
-            {unscheduledTasks.length > 0 && (
-              <Card className="p-4 space-y-3">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  تسک‌های بدون برنامه ({toPersianDigits(unscheduledTasks.length)})
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                  {unscheduledTasks.map((t) => (
-                    <div
-                      key={t.id}
-                      className="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5 dark:border-slate-800"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          href={`/tasks/${t.id}`}
-                          className="font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-200"
-                        >
-                          {t.title}
-                        </Link>
-                        {t.deadlineLabel && (
-                          <span className="shrink-0 text-slate-400">
-                            {t.deadlineLabel}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-slate-500">{t.projectLabel}</p>
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-slate-400">
-                          {t.assigneeNames.join("، ") || "بدون مسئول"}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => scheduleTaskToday(t)}
-                        >
-                          <CalendarPlus className="h-3 w-3" />
-                          <span>زمان‌بندی امروز</span>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-          </div>
+          <DailyKanbanBoard
+            todayEvents={allEventsToday}
+            overdueEvents={overdueEvents}
+            onEdit={openEdit}
+          />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-        {/* Timeline (2 cols) */}
-        <div className="xl:col-span-2 space-y-4">
-          <Card className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="space-y-0.5">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  برنامه‌های زمان‌بندی‌شده ({toPersianDigits(timedEvents.length)})
-                </h2>
-                {isTimelineExpanded && (
-                  <p className="text-xs text-slate-400">
-                    برای تغییر ساعت، کارت را روی ردیف ساعت بکشید
-                  </p>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={isTimelineExpanded}
-                onClick={toggleTimelineExpanded}
-              >
-                {isTimelineExpanded ? (
-                  <>
-                    <ChevronUp className="h-4 w-4" />
-                    <span>بستن تایم‌لاین ساعتی</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="h-4 w-4" />
-                    <span>باز کردن تایم‌لاین ساعتی (۰۷ تا ۲۱)</span>
-                  </>
-                )}
-              </Button>
+            {/* Timeline (2 cols) */}
+            <div className="xl:col-span-2 space-y-4">
+              <Card className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="space-y-0.5">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      برنامه‌های زمان‌بندی‌شده ({toPersianDigits(timedEvents.length)})
+                    </h2>
+                    {isTimelineExpanded && (
+                      <p className="text-xs text-slate-400">
+                        برای تغییر ساعت، کارت را روی ردیف ساعت بکشید
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={isTimelineExpanded}
+                    onClick={toggleTimelineExpanded}
+                  >
+                    {isTimelineExpanded ? (
+                      <>
+                        <ChevronUp className="h-4 w-4" />
+                        <span>بستن تایم‌لاین ساعتی</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="h-4 w-4" />
+                        <span>باز کردن تایم‌لاین ساعتی (۰۷ تا ۲۱)</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {(() => {
+                  const untimedSection = (
+                    <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          برنامه‌های بدون ساعت مشخص ({toPersianDigits(untimedEvents.length)})
+                        </h3>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setModal({
+                              open: true,
+                              initial: { eventDateJalali: currentJalali, hasTime: false },
+                            })
+                          }
+                        >
+                          + ثبت بدون ساعت
+                        </Button>
+                      </div>
+
+                      {untimedEvents.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-2">
+                          برنامه‌ای بدون ساعت مشخص برای این روز ثبت نشده است.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {untimedEvents.map((ev) =>
+                            isTimelineExpanded ? (
+                              <DraggableEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                            ) : (
+                              <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+
+                  if (isTimelineExpanded) {
+                    return (
+                      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+                        <div>
+                          {TIMELINE_HOURS.map((hour) => (
+                            <HourSlot
+                              key={hour}
+                              hour={hour}
+                              events={eventsForHour(hour)}
+                              onEdit={openEdit}
+                              onAddAtHour={openAddAtHour}
+                            />
+                          ))}
+                        </div>
+                        {untimedSection}
+                      </DndContext>
+                    );
+                  }
+
+                  return (
+                    <>
+                      {timedEvents.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center space-y-2 dark:border-slate-800">
+                          <p className="text-xs text-slate-400">
+                            برنامه ساعت‌داری برای این روز ثبت نشده است.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setModal({
+                                open: true,
+                                initial: { eventDateJalali: currentJalali, hasTime: true },
+                              })
+                            }
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>ثبت برنامه ساعت‌دار</span>
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {timedEvents.map((ev) => (
+                            <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
+                          ))}
+                        </div>
+                      )}
+                      {untimedSection}
+                    </>
+                  );
+                })()}
+              </Card>
             </div>
 
-            {(() => {
-              const untimedSection = (
-                <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      برنامه‌های بدون ساعت مشخص ({toPersianDigits(untimedEvents.length)})
-                    </h3>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setModal({
-                          open: true,
-                          initial: { eventDateJalali: currentJalali, hasTime: false },
-                        })
-                      }
-                    >
-                      + ثبت بدون ساعت
-                    </Button>
-                  </div>
-
-                  {untimedEvents.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-2">
-                      برنامه‌ای بدون ساعت مشخص برای این روز ثبت نشده است.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {untimedEvents.map((ev) =>
-                        isTimelineExpanded ? (
-                          <DraggableEventCard key={ev.id} ev={ev} onEdit={openEdit} />
-                        ) : (
-                          <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
-                        )
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-
-              if (isTimelineExpanded) {
-                return (
-                  <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                    <div>
-                      {TIMELINE_HOURS.map((hour) => (
-                        <HourSlot
-                          key={hour}
-                          hour={hour}
-                          events={eventsForHour(hour)}
-                          onEdit={openEdit}
-                          onAddAtHour={openAddAtHour}
-                        />
-                      ))}
-                    </div>
-                    {untimedSection}
-                  </DndContext>
-                );
-              }
-
-              return (
-                <>
-                  {timedEvents.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center space-y-2 dark:border-slate-800">
-                      <p className="text-xs text-slate-400">
-                        برنامه ساعت‌داری برای این روز ثبت نشده است.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setModal({
-                            open: true,
-                            initial: { eventDateJalali: currentJalali, hasTime: true },
-                          })
-                        }
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>ثبت برنامه ساعت‌دار</span>
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {timedEvents.map((ev) => (
-                        <DailyEventCard key={ev.id} ev={ev} onEdit={openEdit} />
-                      ))}
-                    </div>
-                  )}
-                  {untimedSection}
-                </>
-              );
-            })()}
-          </Card>
-        </div>
-
-        {/* Right Operational Panels: Overdue + Unscheduled Tasks */}
-        <div className="space-y-4">
-          <Card className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              برنامه‌های عقب‌افتاده ({toPersianDigits(overdueEvents.length)})
-            </h2>
-            {overdueEvents.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                برنامه عقب‌افتاده‌ای وجود ندارد.
-              </p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {overdueEvents.map((ev) => (
-                  <li key={ev.id} className="py-2.5 space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {ev.title}
-                      </span>
-                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                        {ev.eventDateDisplay}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-500">
-                      <span>{ev.assigneeNames.join("، ") || "بدون نیرو"}</span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(ev)}
-                          className="text-blue-600 hover:underline"
-                        >
-                          ویرایش
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateScheduleStatusAction(ev.id, "COMPLETED")
-                          }
-                          className="text-emerald-600 hover:underline"
-                        >
-                          تکمیل
-                        </button>
-                        <ConfirmDialog
-                          triggerLabel="حذف"
-                          triggerVariant="ghost"
-                          triggerClassName="h-6 px-1.5 text-[11px] text-rose-600"
-                          title="حذف برنامه"
-                          description={`آیا از حذف برنامه «${ev.title}» مطمئن هستید؟`}
-                          confirmLabel="حذف شود"
-                          onConfirm={() => archiveScheduleEventAction(ev.id)}
-                        />
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          <Card className="p-4 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              تسک‌های بدون برنامه ({toPersianDigits(unscheduledTasks.length)})
-            </h2>
-            {unscheduledTasks.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                تمام تسک‌های باز حداقل یک برنامه زمان‌بندی‌شده دارند.
-              </p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {unscheduledTasks.map((t) => (
-                  <li key={t.id} className="py-2.5 space-y-1.5 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <Link
-                        href={`/tasks/${t.id}`}
-                        className="font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-200"
-                      >
-                        {t.title}
-                      </Link>
-                      {t.deadlineLabel && (
-                        <span className="shrink-0 text-slate-400">
-                          {t.deadlineLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-slate-500">{t.projectLabel}</p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400">
-                        {t.assigneeNames.join("، ") || "بدون مسئول"}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() => scheduleTaskToday(t)}
-                      >
-                        <CalendarPlus className="h-3 w-3" />
-                        <span>زمان‌بندی برای این روز</span>
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+            {/* Right Operational Panel: Overdue */}
+            <div className="space-y-4">
+              <Card className="p-4 space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  برنامه‌های عقب‌افتاده ({toPersianDigits(overdueEvents.length)})
+                </h2>
+                {overdueEvents.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    برنامه عقب‌افتاده‌ای وجود ندارد.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {overdueEvents.map((ev) => (
+                      <li key={ev.id} className="py-2.5 space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <Link
+                            href={`/schedule/${ev.id}`}
+                            className="font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-400"
+                          >
+                            {ev.title}
+                          </Link>
+                          <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            {ev.eventDateDisplay}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-500">
+                          <span>{ev.assigneeNames.join("، ") || "بدون نیرو"}</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(ev)}
+                              className="text-blue-600 hover:underline"
+                            >
+                              ویرایش
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateScheduleStatusAction(ev.id, "COMPLETED")
+                              }
+                              className="text-emerald-600 hover:underline"
+                            >
+                              تکمیل
+                            </button>
+                            <ConfirmDialog
+                              triggerLabel="حذف"
+                              triggerVariant="ghost"
+                              triggerClassName="h-6 px-1.5 text-[11px] text-rose-600"
+                              title="حذف برنامه"
+                              description={`آیا از حذف برنامه «${ev.title}» مطمئن هستید؟`}
+                              confirmLabel="حذف شود"
+                              onConfirm={() => archiveScheduleEventAction(ev.id)}
+                            />
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
           </div>
         )}
       </div>
@@ -1017,7 +907,7 @@ export function DailyOperationsWorkspace({
         projects={projects}
         employees={employees}
         teams={teams}
-        tasks={tasks}
+        statuses={statuses}
       />
     </div>
   );

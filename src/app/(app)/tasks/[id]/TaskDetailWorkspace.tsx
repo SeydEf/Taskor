@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CalendarPlus, Edit2, MapPin, Trash2 } from "lucide-react";
-import { PRIORITY_LABELS, SCHEDULE_STATUS_LABELS } from "@/lib/labels";
-import { toPersianDigits } from "@/lib/persian";
+import { ArrowLeftRight, Edit2, MapPin, Trash2 } from "lucide-react";
+import { PRIORITY_LABELS } from "@/lib/labels";
 import { archiveTaskAction } from "@/modules/tasks/actions";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import {
@@ -12,11 +11,12 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ConvertEntityModal } from "@/components/shared/ConvertEntityModal";
+import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
   type AttachmentRow,
 } from "@/components/shared/FileAttachmentsCard";
-import { ScheduleEventModal } from "@/components/shared/ScheduleEventModal";
 import {
   TaskFormModal,
   type EditableTaskData,
@@ -37,14 +37,6 @@ interface TaskDetailWorkspaceProps {
     completedAtLabel: string | null;
     assignees: { id: string; name: string; jobTitle: string | null }[];
   };
-  scheduleEvents: {
-    id: string;
-    title: string;
-    dateLabel: string;
-    timeLabel: string;
-    status: keyof typeof SCHEDULE_STATUS_LABELS;
-    assignees: string[];
-  }[];
   attachments: AttachmentRow[];
   activities: ActivityFeedItem[];
   projects: LookupOption[];
@@ -56,7 +48,6 @@ interface TaskDetailWorkspaceProps {
 
 export function TaskDetailWorkspace({
   task,
-  scheduleEvents,
   attachments,
   activities,
   projects,
@@ -66,20 +57,17 @@ export function TaskDetailWorkspace({
   todayJalali,
 }: TaskDetailWorkspaceProps) {
   const [editOpen, setEditOpen] = useState(false);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
   const pr = PRIORITY_LABELS[task.priority];
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            href="/tasks"
-            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            <span>بازگشت به برد کانبان</span>
-          </Link>
+          <SmartBackButton
+            fallbackHref="/tasks"
+            fallbackLabel="بازگشت به برد کانبان"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               {task.title}
@@ -105,9 +93,13 @@ export function TaskDetailWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" onClick={() => setScheduleOpen(true)}>
-            <CalendarPlus className="h-4 w-4" />
-            <span>زمان‌بندی برنامه</span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setConvertOpen(true)}
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            <span>تبدیل به برنامه اجرایی</span>
           </Button>
           <Button
             type="button"
@@ -123,11 +115,7 @@ export function TaskDetailWorkspace({
             triggerVariant="outline"
             triggerSize="md"
             title="حذف تسک"
-            description={
-              scheduleEvents.length > 0
-                ? `آیا از حذف تسک «${task.title}» مطمئن هستید؟ ${toPersianDigits(scheduleEvents.length)} برنامه اجرایی متصل به آن نیز به سطل زباله منتقل می‌شوند.`
-                : `آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`
-            }
+            description={`آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
             confirmLabel="حذف شود"
             onConfirm={() => archiveTaskAction(task.id, true)}
           />
@@ -201,54 +189,6 @@ export function TaskDetailWorkspace({
         />
       </div>
 
-      {/* Linked Schedule Events */}
-      <Card className="p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            برنامه‌های اجرایی متصل به این تسک
-          </h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setScheduleOpen(true)}
-          >
-            افزودن برنامه اجرایی
-          </Button>
-        </div>
-
-        {scheduleEvents.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">
-            هنوز برنامه زمان‌بندی‌شده‌ای برای این تسک ثبت نشده است.
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {scheduleEvents.map((ev) => {
-              const st = SCHEDULE_STATUS_LABELS[ev.status];
-              return (
-                <li
-                  key={ev.id}
-                  className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-slate-900 dark:text-white">
-                      {ev.title}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {ev.dateLabel} • {ev.timeLabel}
-                      {ev.assignees.length > 0
-                        ? ` • ${ev.assignees.join("، ")}`
-                        : ""}
-                    </p>
-                  </div>
-                  <Badge className={st.className}>{st.label}</Badge>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-
       <div className="space-y-2">
         <h2 className="text-base font-bold text-slate-900 dark:text-white">
           تاریخچه تغییرات تسک
@@ -264,27 +204,26 @@ export function TaskDetailWorkspace({
         employees={employees}
         teams={teams}
         statuses={statuses}
+        redirectAfterConvert
       />
 
-      <ScheduleEventModal
-        open={scheduleOpen}
-        onClose={() => setScheduleOpen(false)}
-        projects={projects}
-        employees={employees}
-        teams={teams}
-        defaultDateJalali={todayJalali}
-        initial={{
+      <ConvertEntityModal
+        open={convertOpen}
+        onClose={() => setConvertOpen(false)}
+        source={{
+          kind: "TASK",
+          id: task.id,
           title: task.title,
           projectId: task.projectId,
-          taskId: task.id,
-          teamId: task.teamId,
-          location: task.location,
-          assigneeIds: task.assigneeIds,
-          eventDateJalali: todayJalali,
-          hasTime: true,
-          startTime: "09:00",
-          endTime: "11:00",
+          priority: task.priority,
+          color: task.color,
+          startDateJalali: task.startDateJalali,
+          deadlineJalali: task.deadlineJalali,
         }}
+        projects={projects}
+        statuses={statuses}
+        defaultDateJalali={todayJalali}
+        redirectOnSuccess
       />
     </div>
   );

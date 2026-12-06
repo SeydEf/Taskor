@@ -15,7 +15,6 @@ export const scheduleEventSchema = z
       .transform((v) => (v ? normalizePersianInput(v) : ""))
       .pipe(z.string().max(2000)),
     projectId: z.string().uuid().optional().nullable(),
-    taskId: z.string().uuid().optional().nullable(),
     teamId: z.string().uuid().optional().nullable(),
     location: z
       .string()
@@ -38,6 +37,19 @@ export const scheduleEventSchema = z
     status: z
       .enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
       .default("PLANNED"),
+    priority: z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]).default("MEDIUM"),
+    color: z
+      .string()
+      .optional()
+      .transform((v) => (v ? v.trim() : ""))
+      .pipe(
+        z
+          .string()
+          .refine(
+            (v) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v),
+            "کد رنگ نامعتبر است."
+          )
+      ),
     assigneeIds: z
       .array(z.string().uuid())
       .transform((ids) => Array.from(new Set(ids))),
@@ -76,3 +88,14 @@ export const scheduleEventSchema = z
   });
 
 export type ScheduleEventInput = z.infer<typeof scheduleEventSchema>;
+
+export const moveScheduleEventSchema = z.object({
+  eventId: z.string().uuid(),
+  targetStatus: z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
+  orderedEventIds: z
+    .array(z.string().uuid())
+    .min(1, "ترتیب کارت‌های ستون نامعتبر است.")
+    .transform((ids) => Array.from(new Set(ids))),
+});
+
+export type MoveScheduleEventInput = z.infer<typeof moveScheduleEventSchema>;

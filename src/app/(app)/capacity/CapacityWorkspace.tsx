@@ -11,9 +11,10 @@ import {
 } from "lucide-react";
 import { minutesToTimeString } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import type { EmployeeWeeklyCapacityRow } from "@/modules/capacity/service";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
-import { Badge, Button, Card, Select } from "@/components/ui/primitives";
+import { Badge, Card, Select } from "@/components/ui/primitives";
 import { EmptyState } from "@/components/shared/EmptyState";
 import {
   ScheduleEventModal,
@@ -67,6 +68,12 @@ export function CapacityWorkspace({
     open: boolean;
     initial?: Partial<EditableScheduleEvent>;
   }>({ open: false });
+
+  const liveFilters = useLiveFilters({
+    basePath: "/capacity",
+    initialFilters: filters,
+    fixedParams: { date: currentJalali },
+  });
 
   function buildWeekHref(dateStr: string) {
     const params = new URLSearchParams();
@@ -192,13 +199,14 @@ export function CapacityWorkspace({
       </div>
 
       <Card className="p-3">
-        <form
-          method="GET"
-          action="/capacity"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-        >
-          <input type="hidden" name="date" value={currentJalali} />
-          <Select name="employeeId" defaultValue={filters.employeeId}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <Select
+            name="employeeId"
+            value={liveFilters.values.employeeId}
+            onChange={(e) =>
+              liveFilters.setImmediate("employeeId", e.target.value)
+            }
+          >
             <option value="">مشاهده همه نیروها</option>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
@@ -206,7 +214,11 @@ export function CapacityWorkspace({
               </option>
             ))}
           </Select>
-          <Select name="teamId" defaultValue={filters.teamId}>
+          <Select
+            name="teamId"
+            value={liveFilters.values.teamId}
+            onChange={(e) => liveFilters.setImmediate("teamId", e.target.value)}
+          >
             <option value="">همه تیم‌ها</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -214,18 +226,18 @@ export function CapacityWorkspace({
               </option>
             ))}
           </Select>
-          <div className="flex gap-2">
-            <Button type="submit" variant="secondary" className="flex-1">
-              اعمال فیلتر
-            </Button>
-            <Link
-              href={`/capacity?date=${currentJalali}`}
-              className="inline-flex h-10 items-center px-3 text-xs text-slate-500 hover:text-slate-700"
+        </div>
+        {liveFilters.hasActiveFilters && (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={liveFilters.clearFilters}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
             >
-              پاک‌کردن
-            </Link>
+              پاک‌کردن فیلترها
+            </button>
           </div>
-        </form>
+        )}
       </Card>
 
       {rows.length === 0 ? (
@@ -378,12 +390,18 @@ export function CapacityWorkspace({
                                 : "border-slate-200 bg-white hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800/70"
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-1 font-semibold">
-                              <span>{toPersianDigits(ev.timeLabel)}</span>
-                              {ev.hasConflict && (
-                                <AlertTriangle className="h-3 w-3 text-rose-600 shrink-0" />
-                              )}
-                            </div>
+                            {(ev.timeLabel || ev.hasConflict) && (
+                              <div className="flex items-center justify-between gap-1 font-semibold">
+                                {ev.timeLabel ? (
+                                  <span>{toPersianDigits(ev.timeLabel)}</span>
+                                ) : (
+                                  <span />
+                                )}
+                                {ev.hasConflict && (
+                                  <AlertTriangle className="h-3 w-3 text-rose-600 shrink-0" />
+                                )}
+                              </div>
+                            )}
                             <p className="truncate mt-0.5">{ev.title}</p>
                           </Link>
                         ))}
@@ -474,7 +492,8 @@ export function CapacityWorkspace({
                                 : "bg-slate-50 dark:bg-slate-800"
                             }`}
                           >
-                            {toPersianDigits(ev.timeLabel)} — {ev.title}
+                            {ev.timeLabel ? `${toPersianDigits(ev.timeLabel)} — ` : ""}
+                            {ev.title}
                           </div>
                         ))
                       )}

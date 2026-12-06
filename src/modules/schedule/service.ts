@@ -1,4 +1,4 @@
-import type { Prisma, ScheduleStatus } from "@prisma/client";
+import type { Prisma, ScheduleEvent, ScheduleStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   addTehranDays,
@@ -15,7 +15,30 @@ import {
   findConflictsInMemory,
   type ScheduleConflict,
 } from "@/modules/capacity/overlap";
-import type { ScheduleEventInput } from "./validators";
+import type {
+  MoveScheduleEventInput,
+  ScheduleEventInput,
+} from "./validators";
+
+function buildScheduleSnapshot(ev: ScheduleEvent, assigneeIds: string[]) {
+  return {
+    id: ev.id,
+    title: ev.title,
+    description: ev.description,
+    projectId: ev.projectId,
+    teamId: ev.teamId,
+    location: ev.location,
+    eventDateJalali: formatJalaliAscii(ev.eventDate),
+    hasTime: Boolean(ev.startAt && ev.endAt),
+    startTime: ev.startAt ? formatTehranTime(ev.startAt) : "",
+    endTime: ev.endAt ? formatTehranTime(ev.endAt) : "",
+    status: ev.status,
+    priority: ev.priority,
+    color: ev.color,
+    assigneeIds: [...assigneeIds].sort(),
+    overrideConflictNote: ev.overrideConflictNote,
+  };
+}
 
 export interface ScheduleFilters {
   employeeId?: string;
@@ -50,7 +73,6 @@ export async function getDailyOperationsData(
   const commonWhere = buildScheduleFilterWhere(filters);
   const eventInclude = {
     project: { select: { id: true, code: true, name: true } },
-    task: { select: { id: true, title: true } },
     team: { select: { id: true, name: true } },
     assignees: {
       include: {
@@ -59,7 +81,7 @@ export async function getDailyOperationsData(
     },
   } satisfies Prisma.ScheduleEventInclude;
 
-  const [todayEvents, overdueEvents, unscheduledTasks] = await Promise.all([
+  const [todayEvents, overdueEvents] = await Promise.all([
     db.scheduleEvent.findMany({
       where: {
         ...commonWhere,
@@ -77,28 +99,6 @@ export async function getDailyOperationsData(
       orderBy: [{ eventDate: "desc" }, { startAt: "asc" }],
       take: 25,
       include: eventInclude,
-    }),
-    db.task.findMany({
-      where: {
-        archivedAt: null,
-        status: { isCompleted: false },
-        scheduleEvents: { none: { archivedAt: null } },
-        ...(filters.projectId ? { projectId: filters.projectId } : {}),
-        ...(filters.teamId ? { teamId: filters.teamId } : {}),
-        ...(filters.employeeId
-          ? { assignees: { some: { employeeId: filters.employeeId } } }
-          : {}),
-      },
-      orderBy: [{ priority: "asc" }, { deadline: "asc" }, { createdAt: "desc" }],
-      take: 30,
-      include: {
-        project: { select: { id: true, code: true, name: true } },
-        assignees: {
-          include: {
-            employee: { select: { id: true, firstName: true, lastName: true } },
-          },
-        },
-      },
     }),
   ]);
 
@@ -138,7 +138,6 @@ export async function getDailyOperationsData(
     timedEvents,
     untimedEvents,
     overdueEvents,
-    unscheduledTasks,
     conflictingEventIds: Array.from(conflictingEventIds),
   };
 }
@@ -185,7 +184,6 @@ export async function getCalendarData(
     orderBy: [{ eventDate: "asc" }, { startAt: "asc" }],
     include: {
       project: { select: { id: true, code: true, name: true } },
-      task: { select: { id: true, title: true } },
       assignees: {
         include: {
           employee: { select: { id: true, firstName: true, lastName: true } },
@@ -262,11 +260,11 @@ export async function saveScheduleEvent(
       input.status === "CANCELLED"
         ? []
         : await detectScheduleConflicts(tx, {
-            excludeEventId: existingId,
-            startAt,
-            endAt,
-            employeeIds: input.assigneeIds,
-          });
+          excludeEventId: existingId,
+          startAt,
+          endAt,
+          employeeIds: input.assigneeIds,
+        });
 
     if (conflicts.length > 0 && !input.confirmConflictOverride) {
       return { ok: false, requiresOverride: true, conflicts };
@@ -276,13 +274,14 @@ export async function saveScheduleEvent(
       title: input.title,
       description: input.description || null,
       projectId: input.projectId || null,
-      taskId: input.taskId || null,
       teamId: input.teamId || null,
       location: input.location || null,
       eventDate,
       startAt,
       endAt,
       status: input.status,
+      priority: input.priority,
+      color: input.color || null,
       overrideConflictNote:
         conflicts.length > 0
           ? input.overrideConflictNote || "تایید تداخل توسط مدیر"
@@ -292,6 +291,7 @@ export async function saveScheduleEvent(
     if (existingId) {
       const existing = await tx.scheduleEvent.findUnique({
         where: { id: existingId },
+        include: { assignees: true },
       });
       if (!existing || existing.archivedAt) {
         return { ok: false, error: "برنامه مورد نظر یافت نشد." };
@@ -314,25 +314,26 @@ export async function saveScheduleEvent(
         entityId: updated.id,
         action: conflicts.length > 0 ? "UPDATED_WITH_CONFLICT" : "UPDATED",
         description: `ویرایش برنامه اجرایی: ${updated.title}`,
-        oldData: {
-          startAt: existing.startAt?.toISOString() ?? null,
-          endAt: existing.endAt?.toISOString() ?? null,
-          status: existing.status,
-        },
-        newData: {
-          startAt: updated.startAt?.toISOString() ?? null,
-          endAt: updated.endAt?.toISOString() ?? null,
-          status: updated.status,
-          conflictCount: conflicts.length,
-        },
+        oldData: buildScheduleSnapshot(
+          existing,
+          existing.assignees.map((a) => a.employeeId)
+        ),
+        newData: buildScheduleSnapshot(updated, input.assigneeIds),
       });
 
       return { ok: true, eventId: updated.id };
     }
 
+    const maxRow = await tx.scheduleEvent.aggregate({
+      where: { status: input.status, archivedAt: null },
+      _max: { sortOrder: true },
+    });
+    const nextSortOrder = (maxRow._max.sortOrder ?? -1) + 1;
+
     const created = await tx.scheduleEvent.create({
       data: {
         ...data,
+        sortOrder: nextSortOrder,
         assignees: {
           create: input.assigneeIds.map((employeeId) => ({ employeeId })),
         },
@@ -348,13 +349,7 @@ export async function saveScheduleEvent(
         conflicts.length > 0
           ? `ثبت برنامه با عبور از تداخل زمانی: ${created.title}`
           : `ثبت برنامه اجرایی جدید: ${created.title}`,
-      newData: {
-        title: created.title,
-        eventDate: input.eventDate,
-        startAt: created.startAt?.toISOString() ?? null,
-        endAt: created.endAt?.toISOString() ?? null,
-        conflictCount: conflicts.length,
-      },
+      newData: buildScheduleSnapshot(created, input.assigneeIds),
     });
 
     return { ok: true, eventId: created.id };
@@ -393,17 +388,17 @@ export async function rescheduleEventHour(
       ev.status === "CANCELLED"
         ? []
         : await detectScheduleConflicts(tx, {
-            excludeEventId: ev.id,
-            startAt: newStart,
-            endAt: clampedEnd,
-            employeeIds: ev.assignees.map((a) => a.employeeId),
-          });
+          excludeEventId: ev.id,
+          startAt: newStart,
+          endAt: clampedEnd,
+          employeeIds: ev.assignees.map((a) => a.employeeId),
+        });
 
     if (conflicts.length > 0 && !confirmOverride) {
       return { ok: false, requiresOverride: true, conflicts };
     }
 
-    await tx.scheduleEvent.update({
+    const updated = await tx.scheduleEvent.update({
       where: { id: ev.id },
       data: {
         startAt: newStart,
@@ -413,20 +408,15 @@ export async function rescheduleEventHour(
       },
     });
 
+    const evAssignees = ev.assignees.map((a) => a.employeeId);
     await logActivity(tx, {
       actorId,
       entityType: "SCHEDULE_EVENT",
       entityId: ev.id,
       action: "RESCHEDULED",
       description: `تغییر ساعت برنامه «${ev.title}» به ${formatTehranTime(newStart)} تا ${formatTehranTime(clampedEnd)}`,
-      oldData: {
-        startAt: ev.startAt?.toISOString() ?? null,
-        endAt: ev.endAt?.toISOString() ?? null,
-      },
-      newData: {
-        startAt: newStart.toISOString(),
-        endAt: clampedEnd.toISOString(),
-      },
+      oldData: buildScheduleSnapshot(ev, evAssignees),
+      newData: buildScheduleSnapshot(updated, evAssignees),
     });
 
     return { ok: true, eventId: ev.id };
@@ -439,7 +429,10 @@ export async function updateScheduleStatus(
   status: ScheduleStatus
 ) {
   return db.$transaction(async (tx) => {
-    const existing = await tx.scheduleEvent.findUnique({ where: { id: eventId } });
+    const existing = await tx.scheduleEvent.findUnique({
+      where: { id: eventId },
+      include: { assignees: true },
+    });
     if (!existing || existing.archivedAt) {
       throw new Error("برنامه یافت نشد.");
     }
@@ -449,23 +442,90 @@ export async function updateScheduleStatus(
       data: { status },
     });
 
+    const assigneeIds = existing.assignees.map((a) => a.employeeId);
     await logActivity(tx, {
       actorId,
       entityType: "SCHEDULE_EVENT",
       entityId: updated.id,
       action: "STATUS_CHANGED",
       description: `تغییر وضعیت برنامه «${updated.title}»`,
-      oldData: { status: existing.status },
-      newData: { status: updated.status },
+      oldData: buildScheduleSnapshot(existing, assigneeIds),
+      newData: buildScheduleSnapshot(updated, assigneeIds),
     });
 
     return updated;
   });
 }
 
+export async function moveScheduleEvent(
+  actorId: string,
+  input: MoveScheduleEventInput
+) {
+  return db.$transaction(async (tx) => {
+    const ev = await tx.scheduleEvent.findUnique({
+      where: { id: input.eventId },
+      include: { assignees: true },
+    });
+    if (!ev || ev.archivedAt) {
+      throw new Error("برنامه مورد نظر یافت نشد.");
+    }
+
+    const orderedIds = input.orderedEventIds.includes(ev.id)
+      ? input.orderedEventIds
+      : [...input.orderedEventIds, ev.id];
+
+    const existingRows = await tx.scheduleEvent.findMany({
+      where: { id: { in: orderedIds }, archivedAt: null },
+      select: { id: true, sortOrder: true },
+    });
+    const rowMap = new Map(existingRows.map((r) => [r.id, r.sortOrder]));
+
+    const statusChanged = ev.status !== input.targetStatus;
+    let movedEv = ev;
+    for (let idx = 0; idx < orderedIds.length; idx++) {
+      const id = orderedIds[idx];
+      if (id === ev.id) {
+        movedEv = await tx.scheduleEvent.update({
+          where: { id },
+          data: { status: input.targetStatus, sortOrder: idx },
+          include: { assignees: true },
+        });
+      } else {
+        const currentOrder = rowMap.get(id);
+        if (currentOrder !== undefined && currentOrder !== idx) {
+          await tx.scheduleEvent.update({
+            where: { id },
+            data: { sortOrder: idx },
+          });
+        }
+      }
+    }
+
+    const targetIndex = orderedIds.indexOf(ev.id);
+    const evAssignees = ev.assignees.map((a) => a.employeeId);
+    await logActivity(tx, {
+      actorId,
+      entityType: "SCHEDULE_EVENT",
+      entityId: ev.id,
+      action: statusChanged ? "KANBAN_MOVED" : "KANBAN_REORDERED",
+      description: statusChanged
+        ? `جابه‌جایی برنامه «${ev.title}» در کانبان روزانه`
+        : `تغییر اولویت ترتیب برنامه «${ev.title}» در کانبان روزانه`,
+      oldData: { ...buildScheduleSnapshot(ev, evAssignees), sortOrder: ev.sortOrder },
+      newData: {
+        ...buildScheduleSnapshot(movedEv, evAssignees),
+        sortOrder: targetIndex,
+      },
+    });
+  });
+}
+
 export async function archiveScheduleEvent(actorId: string, eventId: string) {
   return db.$transaction(async (tx) => {
-    const existing = await tx.scheduleEvent.findUnique({ where: { id: eventId } });
+    const existing = await tx.scheduleEvent.findUnique({
+      where: { id: eventId },
+      include: { assignees: true },
+    });
     if (!existing || existing.archivedAt) {
       throw new Error("برنامه یافت نشد.");
     }
@@ -481,8 +541,54 @@ export async function archiveScheduleEvent(actorId: string, eventId: string) {
       entityId: updated.id,
       action: "ARCHIVED",
       description: `بایگانی برنامه: ${updated.title}`,
+      oldData: buildScheduleSnapshot(
+        existing,
+        existing.assignees.map((a) => a.employeeId)
+      ),
     });
 
     return updated;
   });
+}
+
+export async function getScheduleEventDetail(id: string) {
+  const event = await db.scheduleEvent.findFirst({
+    where: { id, archivedAt: null },
+    include: {
+      project: { select: { id: true, code: true, name: true } },
+      team: { select: { id: true, name: true } },
+      assignees: {
+        include: {
+          employee: {
+            select: { id: true, firstName: true, lastName: true, jobTitle: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!event) return null;
+
+  const [attachments, activities, conflicts] = await Promise.all([
+    db.attachment.findMany({
+      where: { entityType: "SCHEDULE_EVENT", entityId: id },
+      orderBy: { createdAt: "desc" },
+    }),
+    db.activityLog.findMany({
+      where: { entityType: "SCHEDULE_EVENT", entityId: id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: { actor: { select: { fullName: true } } },
+    }),
+    event.status !== "CANCELLED" && event.startAt && event.endAt
+      ? detectScheduleConflicts(db, {
+        excludeEventId: event.id,
+        startAt: event.startAt,
+        endAt: event.endAt,
+        employeeIds: event.assignees.map((a) => a.employeeId),
+      })
+      : Promise.resolve([]),
+  ]);
+
+  return { event, attachments, activities, conflicts };
 }

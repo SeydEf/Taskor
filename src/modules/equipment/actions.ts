@@ -2,15 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { toPersianDigits } from "@/lib/persian";
 import type { ActionState } from "@/modules/auth/actions";
 import { requireAdmin } from "@/modules/auth/session";
 import {
   archiveEquipment,
   createEquipment,
+  createEquipmentBatch,
   recordEquipmentMovement,
   updateEquipment,
 } from "./service";
-import { equipmentMovementSchema, equipmentSchema } from "./validators";
+import {
+  equipmentBatchSchema,
+  equipmentExtraUnitsSchema,
+  equipmentMovementSchema,
+  equipmentSchema,
+} from "./validators";
 
 export async function saveEquipmentAction(
   _prevState: ActionState,
@@ -18,6 +25,40 @@ export async function saveEquipmentAction(
 ): Promise<ActionState> {
   const session = await requireAdmin();
   const id = formData.get("id")?.toString() || undefined;
+  const batchPayloadRaw = formData.get("batchPayload")?.toString();
+
+  if (!id && batchPayloadRaw) {
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(batchPayloadRaw);
+    } catch {
+      return { error: "فرمت داده‌های ارسالی نامعتبر است." };
+    }
+
+    const parsedBatch = equipmentBatchSchema.safeParse(rawJson);
+    if (!parsedBatch.success) {
+      return {
+        error:
+          parsedBatch.error.issues[0]?.message ?? "اطلاعات تجهیزات نامعتبر است.",
+      };
+    }
+
+    try {
+      const created = await createEquipmentBatch(session.sub, parsedBatch.data);
+      revalidatePath("/equipment");
+      revalidatePath("/");
+      return {
+        success:
+          created.length > 1
+            ? `${toPersianDigits(created.length)} تجهیز با موفقیت ثبت شد.`
+            : "تجهیز جدید ثبت شد.",
+      };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : "خطا در ذخیره تجهیزات.",
+      };
+    }
+  }
 
   const parsed = equipmentSchema.safeParse({
     trackingCode: formData.get("trackingCode")?.toString() ?? "",
@@ -39,19 +80,47 @@ export async function saveEquipmentAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "اطلاعات تجهیز نامعتبر است." };
+    return {
+      error: parsed.error.issues[0]?.message ?? "اطلاعات تجهیز نامعتبر است.",
+    };
+  }
+
+  let extraUnits: ReturnType<typeof equipmentExtraUnitsSchema.parse> = [];
+  const extraUnitsRaw = formData.get("extraUnits")?.toString();
+  if (id && extraUnitsRaw) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(extraUnitsRaw);
+    } catch {
+      return { error: "فرمت اطلاعات واحدهای جدید نامعتبر است." };
+    }
+    const parsedExtra = equipmentExtraUnitsSchema.safeParse(parsedJson);
+    if (!parsedExtra.success) {
+      return {
+        error:
+          parsedExtra.error.issues[0]?.message ??
+          "اطلاعات واحدهای جدید نامعتبر است.",
+      };
+    }
+    extraUnits = parsedExtra.data;
   }
 
   try {
     if (id) {
-      await updateEquipment(session.sub, id, parsed.data);
+      await updateEquipment(session.sub, id, parsed.data, extraUnits);
       revalidatePath(`/equipment/${id}`);
     } else {
       await createEquipment(session.sub, parsed.data);
     }
     revalidatePath("/equipment");
     revalidatePath("/");
-    return { success: id ? "اطلاعات تجهیز ویرایش شد." : "تجهیز جدید ثبت شد." };
+    return {
+      success: id
+        ? extraUnits.length > 0
+          ? `تجهیز ویرایش شد و ${toPersianDigits(extraUnits.length)} واحد جدید ثبت شد.`
+          : "اطلاعات تجهیز ویرایش شد."
+        : "تجهیز جدید ثبت شد.",
+    };
   } catch (err) {
     return {
       error: err instanceof Error ? err.message : "خطا در ذخیره تجهیز.",

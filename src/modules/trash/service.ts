@@ -93,7 +93,7 @@ export async function listTrashItems(): Promise<TrashItem[]> {
       orderBy: { archivedAt: "desc" },
       include: {
         project: { select: { name: true, code: true } },
-        _count: { select: { scheduleEvents: true, equipment: true } },
+        _count: { select: { equipment: true } },
       },
     }),
     db.scheduleEvent.findMany({
@@ -119,6 +119,7 @@ export async function listTrashItems(): Promise<TrashItem[]> {
   const attachmentIds = [
     ...projects.map((p) => p.id),
     ...tasks.map((t) => t.id),
+    ...events.map((ev) => ev.id),
     ...equipmentList.map((e) => e.id),
     ...invoices.map((i) => i.id),
   ];
@@ -191,7 +192,6 @@ export async function listTrashItems(): Promise<TrashItem[]> {
 
   for (const t of tasks) {
     const check = evaluatePurgeEligibility({
-      scheduleEvents: t._count.scheduleEvents,
       equipment: t._count.equipment,
       attachments: attMap.get(t.id) ?? 0,
     });
@@ -207,14 +207,17 @@ export async function listTrashItems(): Promise<TrashItem[]> {
   }
 
   for (const ev of events) {
+    const check = evaluatePurgeEligibility({
+      attachments: attMap.get(ev.id) ?? 0,
+    });
     items.push({
       id: ev.id,
       entityType: "SCHEDULE_EVENT",
       title: ev.title,
       subtitle: ev.project?.name ? `پروژه: ${ev.project.name}` : "برنامه مستقل",
       archivedAt: ev.archivedAt!,
-      canPurge: true,
-      purgeBlockReason: null,
+      canPurge: check.canPurge,
+      purgeBlockReason: check.reason,
     });
   }
 
@@ -328,15 +331,11 @@ export async function restoreTrashItem(
           where: { id },
           include: {
             project: { select: { archivedAt: true } },
-            task: { select: { archivedAt: true } },
           },
         });
         if (!ev || !ev.archivedAt) throw new Error("برنامه در سطل زباله یافت نشد.");
         if (ev.project?.archivedAt) {
           throw new Error("ابتدا پروژه مرتبط با این برنامه را بازیابی کنید.");
-        }
-        if (ev.task?.archivedAt) {
-          throw new Error("ابتدا تسک مرتبط با این برنامه را بازیابی کنید.");
         }
         await tx.scheduleEvent.update({
           where: { id },
@@ -486,7 +485,7 @@ export async function purgeTrashItem(
         const t = await tx.task.findUnique({
           where: { id },
           include: {
-            _count: { select: { scheduleEvents: true, equipment: true } },
+            _count: { select: { equipment: true } },
           },
         });
         if (!t || !t.archivedAt) throw new Error("تسک در سطل زباله یافت نشد.");
@@ -494,7 +493,6 @@ export async function purgeTrashItem(
           where: { entityType: "TASK", entityId: id },
         });
         const check = evaluatePurgeEligibility({
-          scheduleEvents: t._count.scheduleEvents,
           equipment: t._count.equipment,
           attachments: attCount,
         });
@@ -514,6 +512,13 @@ export async function purgeTrashItem(
       case "SCHEDULE_EVENT": {
         const ev = await tx.scheduleEvent.findUnique({ where: { id } });
         if (!ev || !ev.archivedAt) throw new Error("برنامه در سطل زباله یافت نشد.");
+        const attCount = await tx.attachment.count({
+          where: { entityType: "SCHEDULE_EVENT", entityId: id },
+        });
+        const check = evaluatePurgeEligibility({ attachments: attCount });
+        if (!check.canPurge) {
+          throw new Error(`امکان حذف کامل نیست (${check.reason}).`);
+        }
         await tx.scheduleEvent.delete({ where: { id } });
         await logActivity(tx, {
           actorId,

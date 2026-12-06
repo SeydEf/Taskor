@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Edit2, MapPin, Trash2 } from "lucide-react";
+import { Edit2, MapPin, Trash2 } from "lucide-react";
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from "@/lib/labels";
 import { formatToman, toPersianDigits } from "@/lib/persian";
 import { archiveProjectAction } from "@/modules/projects/actions";
@@ -12,6 +12,7 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
   type AttachmentRow,
@@ -50,7 +51,7 @@ interface ProjectDetailWorkspaceProps {
     id: string;
     title: string;
     dateLabel: string;
-    timeRangeLabel: string;
+    timeRangeLabel: string | null;
     assignees: string[];
   }[];
   relatedPeople: {
@@ -108,13 +109,10 @@ export function ProjectDetailWorkspace({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            href="/projects"
-            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            <span>بازگشت به فهرست پروژه‌ها</span>
-          </Link>
+          <SmartBackButton
+            fallbackHref="/projects"
+            fallbackLabel="بازگشت به فهرست پروژه‌ها"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               {project.name}
@@ -264,9 +262,15 @@ export function ProjectDetailWorkspace({
               {scheduleEvents.map((ev) => (
                 <li key={ev.id} className="py-3 flex items-center justify-between gap-3 text-sm">
                   <div>
-                    <p className="font-medium text-slate-900 dark:text-white">{ev.title}</p>
+                    <Link
+                      href={`/schedule/${ev.id}`}
+                      className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                    >
+                      {ev.title}
+                    </Link>
                     <p className="text-xs text-slate-500">
-                      {ev.dateLabel} • {ev.timeRangeLabel}
+                      {ev.dateLabel}
+                      {ev.timeRangeLabel ? ` • ${ev.timeRangeLabel}` : ""}
                     </p>
                   </div>
                   <span className="text-xs text-slate-500">

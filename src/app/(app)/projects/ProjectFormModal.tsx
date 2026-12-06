@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Priority, ProjectStatus } from "@prisma/client";
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from "@/lib/labels";
@@ -27,6 +27,8 @@ export interface EditableProject {
 interface ProjectFormModalProps {
   open: boolean;
   editing?: EditableProject;
+  readOnly?: boolean;
+  readOnlyHeader?: ReactNode;
   onClose: () => void;
 }
 
@@ -35,6 +37,8 @@ const INITIAL_STATE: ActionState = {};
 export function ProjectFormModal({
   open,
   editing,
+  readOnly = false,
+  readOnlyHeader,
   onClose,
 }: ProjectFormModalProps) {
   const [state, formAction, pending] = useActionState(
@@ -56,7 +60,11 @@ export function ProjectFormModal({
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {editing ? "ویرایش پروژه" : "ثبت پروژه جدید"}
+            {readOnly
+              ? "نسخه قبلی پروژه (فقط خواندنی)"
+              : editing
+                ? "ویرایش پروژه"
+                : "ثبت پروژه جدید"}
           </h2>
           <button
             type="button"
@@ -68,7 +76,13 @@ export function ProjectFormModal({
           </button>
         </div>
 
+        {readOnly && readOnlyHeader}
+
         <form action={formAction} className="space-y-3">
+          <fieldset
+            disabled={readOnly}
+            className="space-y-3 disabled:opacity-90"
+          >
           {editing && <input type="hidden" name="id" value={editing.id} />}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -161,6 +175,7 @@ export function ProjectFormModal({
               </label>
               <JalaliDatePicker
                 name="startDate"
+                disabled={readOnly}
                 defaultValue={editing?.startDateJalali ?? ""}
               />
             </div>
@@ -171,6 +186,7 @@ export function ProjectFormModal({
               </label>
               <JalaliDatePicker
                 name="expectedEndDate"
+                disabled={readOnly}
                 defaultValue={editing?.expectedEndDateJalali ?? ""}
               />
             </div>
@@ -181,6 +197,7 @@ export function ProjectFormModal({
               </label>
               <JalaliDatePicker
                 name="actualEndDate"
+                disabled={readOnly}
                 defaultValue={editing?.actualEndDateJalali ?? ""}
               />
             </div>
@@ -202,6 +219,7 @@ export function ProjectFormModal({
               defaultValue={editing?.description ?? ""}
             />
           </div>
+          </fieldset>
 
           {state.error && (
             <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
@@ -211,11 +229,13 @@ export function ProjectFormModal({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              انصراف
+              {readOnly ? "بستن" : "انصراف"}
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "در حال ذخیره..." : "ذخیره پروژه"}
-            </Button>
+            {!readOnly && (
+              <Button type="submit" disabled={pending}>
+                {pending ? "در حال ذخیره..." : "ذخیره پروژه"}
+              </Button>
+            )}
           </div>
         </form>
       </div>

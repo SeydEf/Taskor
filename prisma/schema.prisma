@@ -201,7 +201,6 @@ model Task {
   team           Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
   status         TaskStatus      @relation(fields: [statusId], references: [id], onDelete: Restrict)
   assignees      TaskAssignee[]
-  scheduleEvents ScheduleEvent[]
   equipment      Equipment[]
 
   @@index([projectId, archivedAt])
@@ -225,7 +224,6 @@ model ScheduleEvent {
   title                String
   description          String?
   projectId            String?        @db.Uuid
-  taskId               String?        @db.Uuid
   teamId               String?        @db.Uuid
   location             String?
   // Tehran day midnight in UTC for fast daily filtering
@@ -234,18 +232,21 @@ model ScheduleEvent {
   startAt              DateTime?      @db.Timestamptz
   endAt                DateTime?      @db.Timestamptz
   status               ScheduleStatus @default(PLANNED)
+  priority             Priority       @default(MEDIUM)
+  color                String?
+  sortOrder            Int            @default(0)
   overrideConflictNote String?
   archivedAt           DateTime?      @db.Timestamptz
   createdAt            DateTime       @default(now()) @db.Timestamptz
   updatedAt            DateTime       @updatedAt @db.Timestamptz
 
   project   Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  task      Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
   team      Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
   assignees EventAssignee[]
 
   @@index([eventDate, archivedAt])
   @@index([startAt, endAt])
+  @@index([status, sortOrder])
 }
 
 model EventAssignee {

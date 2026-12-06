@@ -1,10 +1,15 @@
 import { randomBytes } from "crypto";
-import type { EquipmentStatus, Prisma } from "@prisma/client";
+import type { Equipment, EquipmentStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { parseJalaliToUtc } from "@/lib/jalali";
+import { formatJalaliAscii, parseJalaliToUtc } from "@/lib/jalali";
 import { EQUIPMENT_STATUS_LABELS } from "@/lib/labels";
 import { logActivity } from "@/modules/activity/service";
-import type { EquipmentInput, EquipmentMovementInput } from "./validators";
+import type {
+  EquipmentBatchItemInput,
+  EquipmentInput,
+  EquipmentMovementInput,
+  EquipmentUnitInput,
+} from "./validators";
 
 export interface ListEquipmentParams {
   search?: string;
@@ -15,6 +20,28 @@ export interface ListEquipmentParams {
   sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+}
+
+function buildEquipmentSnapshot(eq: Equipment) {
+  return {
+    id: eq.id,
+    trackingCode: eq.trackingCode,
+    name: eq.name,
+    category: eq.category,
+    brand: eq.brand,
+    model: eq.model,
+    serialNumber: eq.serialNumber,
+    quantity: eq.quantity,
+    appearanceCondition: eq.appearanceCondition,
+    deliveredBy: eq.deliveredBy,
+    receivedBy: eq.receivedBy,
+    receivedAtJalali: formatJalaliAscii(eq.receivedAt),
+    storageLocation: eq.storageLocation,
+    faultDescription: eq.faultDescription,
+    status: eq.status,
+    projectId: eq.projectId,
+    taskId: eq.taskId,
+  };
 }
 
 export function generateTrackingCode(): string {
@@ -117,75 +144,138 @@ export async function getEquipmentDetail(id: string) {
   return { equipment, attachments, activities };
 }
 
-export async function createEquipment(actorId: string, input: EquipmentInput) {
-  const trackingCode = input.trackingCode || generateTrackingCode();
-  const receivedAt = input.receivedAt
-    ? (parseJalaliToUtc(input.receivedAt, "12:00") ?? new Date())
-    : new Date();
+export function expandEquipmentBatchInputs(
+  items: EquipmentBatchItemInput[]
+): EquipmentInput[] {
+  const totalRecords = items.reduce(
+    (sum, item) => sum + (item.isBulk ? 1 : item.units.length),
+    0
+  );
 
-  return db.$transaction(async (tx) => {
+  return items.flatMap((item) => {
+    const shared = {
+      trackingCode: totalRecords === 1 ? item.trackingCode : "",
+      name: item.name,
+      category: item.category,
+      brand: item.brand,
+      model: item.model,
+      appearanceCondition: item.appearanceCondition,
+      faultDescription: item.faultDescription,
+      projectId: item.projectId,
+      taskId: item.taskId,
+    };
+
+    if (item.isBulk) {
+      return [{ ...shared, ...item.units[0], quantity: item.quantity }];
+    }
+
+    return item.units.map((unit) => ({ ...shared, ...unit, quantity: 1 }));
+  });
+}
+
+async function resolveUniqueTrackingCode(
+  tx: Prisma.TransactionClient,
+  requestedCode?: string
+): Promise<string> {
+  if (requestedCode) {
     const duplicate = await tx.equipment.findUnique({
-      where: { trackingCode },
+      where: { trackingCode: requestedCode },
       select: { id: true },
     });
     if (duplicate) {
       throw new Error("کد رهگیری تکراری است.");
     }
+    return requestedCode;
+  }
 
-    const eq = await tx.equipment.create({
-      data: {
-        trackingCode,
-        name: input.name,
-        category: input.category || null,
-        brand: input.brand || null,
-        model: input.model || null,
-        serialNumber: input.serialNumber || null,
-        quantity: input.quantity,
-        appearanceCondition: input.appearanceCondition || null,
-        deliveredBy: input.deliveredBy || null,
-        receivedBy: input.receivedBy || null,
-        receivedAt,
-        storageLocation: input.storageLocation || null,
-        faultDescription: input.faultDescription || null,
-        status: input.status,
-        projectId: input.projectId || null,
-        taskId: input.taskId || null,
-      },
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = generateTrackingCode();
+    const duplicate = await tx.equipment.findUnique({
+      where: { trackingCode: candidate },
+      select: { id: true },
     });
+    if (!duplicate) return candidate;
+  }
+  throw new Error("خطا در تولید کد رهگیری یکتا.");
+}
 
-    await tx.equipmentMovement.create({
-      data: {
-        equipmentId: eq.id,
-        movementType: "ورود تجهیز",
-        toStatus: eq.status,
-        toLocation: eq.storageLocation,
-        handoverPerson: eq.deliveredBy,
-        notes: eq.faultDescription || "ثبت اولیه در سامانه",
-      },
-    });
+async function insertEquipmentInTx(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  input: EquipmentInput
+) {
+  const trackingCode = await resolveUniqueTrackingCode(tx, input.trackingCode);
+  const receivedAt = input.receivedAt
+    ? (parseJalaliToUtc(input.receivedAt, "12:00") ?? new Date())
+    : new Date();
 
-    await logActivity(tx, {
-      actorId,
-      entityType: "EQUIPMENT",
-      entityId: eq.id,
-      action: "CREATED",
-      description: `ثبت تجهیز جدید: ${eq.name} (${eq.trackingCode})`,
-      newData: {
-        trackingCode: eq.trackingCode,
-        name: eq.name,
-        serialNumber: eq.serialNumber,
-        status: eq.status,
-      },
-    });
+  const eq = await tx.equipment.create({
+    data: {
+      trackingCode,
+      name: input.name,
+      category: input.category || null,
+      brand: input.brand || null,
+      model: input.model || null,
+      serialNumber: input.serialNumber || null,
+      quantity: input.quantity,
+      appearanceCondition: input.appearanceCondition || null,
+      deliveredBy: input.deliveredBy || null,
+      receivedBy: input.receivedBy || null,
+      receivedAt,
+      storageLocation: input.storageLocation || null,
+      faultDescription: input.faultDescription || null,
+      status: input.status,
+      projectId: input.projectId || null,
+      taskId: input.taskId || null,
+    },
+  });
 
-    return eq;
+  await tx.equipmentMovement.create({
+    data: {
+      equipmentId: eq.id,
+      movementType: "ورود تجهیز",
+      toStatus: eq.status,
+      toLocation: eq.storageLocation,
+      handoverPerson: eq.deliveredBy,
+      notes: eq.faultDescription || "ثبت اولیه در سامانه",
+    },
+  });
+
+  await logActivity(tx, {
+    actorId,
+    entityType: "EQUIPMENT",
+    entityId: eq.id,
+    action: "CREATED",
+    description: `ثبت تجهیز جدید: ${eq.name} (${eq.trackingCode})`,
+    newData: buildEquipmentSnapshot(eq),
+  });
+
+  return eq;
+}
+
+export async function createEquipment(actorId: string, input: EquipmentInput) {
+  return db.$transaction((tx) => insertEquipmentInTx(tx, actorId, input));
+}
+
+export async function createEquipmentBatch(
+  actorId: string,
+  items: EquipmentBatchItemInput[]
+) {
+  const expanded = expandEquipmentBatchInputs(items);
+  return db.$transaction(async (tx) => {
+    const created = [];
+    for (const input of expanded) {
+      created.push(await insertEquipmentInTx(tx, actorId, input));
+    }
+    return created;
   });
 }
 
 export async function updateEquipment(
   actorId: string,
   id: string,
-  input: EquipmentInput
+  input: EquipmentInput,
+  extraUnits: EquipmentUnitInput[] = []
 ) {
   const receivedAt = input.receivedAt
     ? (parseJalaliToUtc(input.receivedAt, "12:00") ?? new Date())
@@ -206,6 +296,10 @@ export async function updateEquipment(
       if (dup) throw new Error("کد رهگیری تکراری است.");
     }
 
+    // When expanding into separate unit records, keep existing record's quantity unchanged.
+    const nextQuantity =
+      extraUnits.length > 0 ? existing.quantity : input.quantity;
+
     const updated = await tx.equipment.update({
       where: { id },
       data: {
@@ -215,7 +309,7 @@ export async function updateEquipment(
         brand: input.brand || null,
         model: input.model || null,
         serialNumber: input.serialNumber || null,
-        quantity: input.quantity,
+        quantity: nextQuantity,
         appearanceCondition: input.appearanceCondition || null,
         deliveredBy: input.deliveredBy || null,
         receivedBy: input.receivedBy || null,
@@ -254,17 +348,30 @@ export async function updateEquipment(
       description: statusChanged
         ? `تغییر وضعیت تجهیز «${updated.name}» به «${EQUIPMENT_STATUS_LABELS[updated.status].label}»`
         : `ویرایش تجهیز: ${updated.name} (${updated.trackingCode})`,
-      oldData: {
-        status: existing.status,
-        storageLocation: existing.storageLocation,
-      },
-      newData: {
-        status: updated.status,
-        storageLocation: updated.storageLocation,
-      },
+      oldData: buildEquipmentSnapshot(existing),
+      newData: buildEquipmentSnapshot(updated),
     });
 
-    return updated;
+    const createdExtras = [];
+    for (const unit of extraUnits) {
+      createdExtras.push(
+        await insertEquipmentInTx(tx, actorId, {
+          trackingCode: "",
+          name: input.name,
+          category: input.category,
+          brand: input.brand,
+          model: input.model,
+          appearanceCondition: input.appearanceCondition,
+          faultDescription: input.faultDescription,
+          projectId: input.projectId,
+          taskId: input.taskId,
+          ...unit,
+          quantity: 1,
+        })
+      );
+    }
+
+    return { updated, createdExtras };
   });
 }
 
@@ -297,7 +404,7 @@ export async function recordEquipmentMovement(
       },
     });
 
-    await tx.equipment.update({
+    const updated = await tx.equipment.update({
       where: { id: existing.id },
       data: {
         status: nextStatus,
@@ -311,15 +418,8 @@ export async function recordEquipmentMovement(
       entityId: existing.id,
       action: "MOVEMENT_RECORDED",
       description: `${input.movementType} تجهیز «${existing.name}» (${EQUIPMENT_STATUS_LABELS[nextStatus].label})`,
-      oldData: {
-        status: existing.status,
-        storageLocation: existing.storageLocation,
-      },
-      newData: {
-        status: nextStatus,
-        storageLocation: nextLocation,
-        handoverPerson: input.handoverPerson || null,
-      },
+      oldData: buildEquipmentSnapshot(existing),
+      newData: buildEquipmentSnapshot(updated),
     });
 
     return movement;
@@ -344,6 +444,7 @@ export async function archiveEquipment(actorId: string, id: string) {
       entityId: updated.id,
       action: "DELETED",
       description: `حذف تجهیز: ${updated.name} (${updated.trackingCode})`,
+      oldData: buildEquipmentSnapshot(existing),
     });
 
     return updated;

@@ -88,7 +88,6 @@ export default async function TasksPage({
           id: a.employee.id,
           name: `${a.employee.firstName} ${a.employee.lastName}`,
         })),
-        scheduleCount: t._count.scheduleEvents,
       }))}
       projects={projects.map((p) => ({
         id: p.id,

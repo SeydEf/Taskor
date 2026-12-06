@@ -1,13 +1,10 @@
-import Link from "next/link";
 import type { EntityType } from "@prisma/client";
-import { Search } from "lucide-react";
 import { formatJalaliAscii } from "@/lib/jalali";
 import { ENTITY_TYPE_LABELS } from "@/lib/labels";
 import { listGlobalActivities } from "@/modules/activity/queries";
-import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { ActivityFeed } from "@/components/shared/ActivityFeed";
 import { Pagination } from "@/components/shared/Pagination";
-import { Button, Card, Input, Select } from "@/components/ui/primitives";
+import { ActivityFilters } from "./ActivityFilters";
 
 export const dynamic = "force-dynamic";
 
@@ -65,66 +62,15 @@ export default async function ActivityPage({
         </p>
       </div>
 
-      <Card className="p-3">
-        <form
-          method="GET"
-          action="/activity"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2"
-        >
-          <div className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
-            <Input
-              name="q"
-              defaultValue={params.q ?? ""}
-              placeholder="جست‌وجو در شرح رویداد..."
-              className="ps-9"
-            />
-          </div>
-          <Select name="entityType" defaultValue={entityType}>
-            <option value="ALL">همه بخش‌ها</option>
-            {ENTITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ENTITY_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </Select>
-          <Select name="action" defaultValue={params.action ?? ""}>
-            <option value="">همه عملیات‌ها</option>
-            <option value="CREATED">ایجاد</option>
-            <option value="UPDATED">ویرایش</option>
-            <option value="STATUS_CHANGED">تغییر وضعیت</option>
-            <option value="KANBAN_MOVED">جابه‌جایی کانبان</option>
-            <option value="MOVEMENT_RECORDED">گردش تجهیز</option>
-            <option value="HANDOVER_OR_STATUS">تحویل فاکتور</option>
-            <option value="DELETED">حذف</option>
-            <option value="RESTORED">بازیابی</option>
-          </Select>
-          <JalaliDatePicker
-            name="dateFrom"
-            defaultValue={params.dateFrom ?? ""}
-            placeholder="از تاریخ"
-          />
-          <div className="flex gap-2">
-            <JalaliDatePicker
-              name="dateTo"
-              defaultValue={params.dateTo ?? ""}
-              placeholder="تا تاریخ"
-              className="flex-1"
-            />
-            <Button type="submit" variant="secondary">
-              فیلتر
-            </Button>
-          </div>
-        </form>
-        <div className="mt-2 flex justify-end">
-          <Link
-            href="/activity"
-            className="text-xs text-slate-500 hover:text-slate-700"
-          >
-            پاک‌کردن فیلترها
-          </Link>
-        </div>
-      </Card>
+      <ActivityFilters
+        initialFilters={{
+          q: params.q ?? "",
+          entityType,
+          action: params.action ?? "",
+          dateFrom: params.dateFrom ?? "",
+          dateTo: params.dateTo ?? "",
+        }}
+      />
 
       <ActivityFeed
         items={result.items}

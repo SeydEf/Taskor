@@ -26,6 +26,7 @@ interface JalaliDatePickerProps {
   onChange?: (jalaliValue: string) => void;
   placeholder?: string;
   required?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -44,6 +45,7 @@ export function JalaliDatePicker({
   onChange,
   placeholder = "انتخاب تاریخ شمسی",
   required,
+  disabled,
   className,
 }: JalaliDatePickerProps) {
   const isControlled = value !== undefined;
@@ -121,9 +123,12 @@ export function JalaliDatePicker({
         <button
           id={id}
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          disabled={disabled}
+          onClick={() => {
+            if (!disabled) setOpen((o) => !o);
+          }}
           className={cn(
-            "flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-right transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900",
+            "flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-right transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900",
             currentValue
               ? "text-slate-900 dark:text-slate-100"
               : "text-slate-400 dark:text-slate-500"
@@ -135,7 +140,7 @@ export function JalaliDatePicker({
           <CalendarDays className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
-        {currentValue && (
+        {currentValue && !disabled && (
           <button
             type="button"
             onClick={() => commitValue("")}

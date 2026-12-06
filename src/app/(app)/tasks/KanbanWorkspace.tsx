@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { PRIORITY_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import type { ActionState } from "@/modules/auth/actions";
 import {
   archiveTaskAction,
@@ -51,6 +52,7 @@ import {
   type TaskStatusOption,
 } from "@/components/shared/TaskFormModal";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface KanbanTaskItem {
   id: string;
@@ -65,7 +67,6 @@ export interface KanbanTaskItem {
   deadlineLabel: string | null;
   isOverdue: boolean;
   assignees: { id: string; name: string }[];
-  scheduleCount: number;
 }
 
 export interface KanbanColumn {
@@ -151,11 +152,7 @@ function TaskCard({
               triggerSize="icon"
               triggerClassName="h-7 w-7 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
               title="حذف تسک"
-              description={
-                task.scheduleCount > 0
-                  ? `آیا از حذف تسک «${task.title}» مطمئن هستید؟ ${toPersianDigits(task.scheduleCount)} برنامه اجرایی متصل نیز به سطل زباله منتقل می‌شوند.`
-                  : `آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`
-              }
+              description={`آیا از حذف تسک «${task.title}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
               confirmLabel="حذف شود"
               onConfirm={() => archiveTaskAction(task.id, false)}
             />
@@ -188,11 +185,6 @@ function TaskCard({
           >
             <Calendar className="h-3 w-3" />
             <span>{task.deadlineLabel}</span>
-          </Badge>
-        )}
-        {task.scheduleCount > 0 && (
-          <Badge className="text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-            {toPersianDigits(task.scheduleCount)} برنامه
           </Badge>
         )}
       </div>
@@ -304,6 +296,12 @@ export function KanbanWorkspace({
     updateTaskStatusColumnAction,
     INITIAL_COL_STATE
   );
+
+  const liveFilters = useLiveFilters({
+    basePath: "/tasks",
+    initialFilters: filters,
+    defaults: { priority: "ALL", overdue: false, unassigned: false },
+  });
 
   useEffect(() => {
     setTasks(initialTasks);
@@ -474,26 +472,39 @@ export function KanbanWorkspace({
 
       {/* Filters */}
       <Card className="p-3">
-        <form method="GET" action="/tasks" className="space-y-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            liveFilters.applyNow();
+          }}
+          className="space-y-2"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
               <Input
                 name="q"
-                defaultValue={filters.q}
+                value={liveFilters.values.q}
+                onChange={(e) => liveFilters.setDebounced("q", e.target.value)}
                 placeholder="جست‌وجوی تسک یا محل..."
                 className="ps-9"
               />
             </div>
-            <Select name="projectId" defaultValue={filters.projectId}>
-              <option value="">همه پروژه‌ها</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
-            <Select name="assigneeId" defaultValue={filters.assigneeId}>
+            <SearchableSelect
+              name="projectId"
+              options={projects}
+              value={liveFilters.values.projectId}
+              emptyLabel="همه پروژه‌ها"
+              placeholder="جست‌وجوی پروژه..."
+              onChange={(val) => liveFilters.setImmediate("projectId", val)}
+            />
+            <Select
+              name="assigneeId"
+              value={liveFilters.values.assigneeId}
+              onChange={(e) =>
+                liveFilters.setImmediate("assigneeId", e.target.value)
+              }
+            >
               <option value="">همه مسئولان</option>
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -501,7 +512,13 @@ export function KanbanWorkspace({
                 </option>
               ))}
             </Select>
-            <Select name="statusId" defaultValue={filters.statusId}>
+            <Select
+              name="statusId"
+              value={liveFilters.values.statusId}
+              onChange={(e) =>
+                liveFilters.setImmediate("statusId", e.target.value)
+              }
+            >
               <option value="">همه وضعیت‌ها</option>
               {columns.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -509,7 +526,13 @@ export function KanbanWorkspace({
                 </option>
               ))}
             </Select>
-            <Select name="priority" defaultValue={filters.priority}>
+            <Select
+              name="priority"
+              value={liveFilters.values.priority}
+              onChange={(e) =>
+                liveFilters.setImmediate("priority", e.target.value)
+              }
+            >
               <option value="ALL">همه اولویت‌ها</option>
               {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -524,14 +547,16 @@ export function KanbanWorkspace({
               <div className="w-40">
                 <JalaliDatePicker
                   name="deadlineFrom"
-                  defaultValue={filters.deadlineFrom}
+                  value={liveFilters.values.deadlineFrom}
+                  onChange={(v) => liveFilters.setImmediate("deadlineFrom", v)}
                   placeholder="از سررسید..."
                 />
               </div>
               <div className="w-40">
                 <JalaliDatePicker
                   name="deadlineTo"
-                  defaultValue={filters.deadlineTo}
+                  value={liveFilters.values.deadlineTo}
+                  onChange={(v) => liveFilters.setImmediate("deadlineTo", v)}
                   placeholder="تا سررسید..."
                 />
               </div>
@@ -539,8 +564,10 @@ export function KanbanWorkspace({
                 <input
                   type="checkbox"
                   name="overdue"
-                  value="1"
-                  defaultChecked={filters.overdue}
+                  checked={liveFilters.values.overdue}
+                  onChange={(e) =>
+                    liveFilters.setImmediate("overdue", e.target.checked)
+                  }
                 />
                 <span>فقط عقب‌افتاده</span>
               </label>
@@ -548,24 +575,24 @@ export function KanbanWorkspace({
                 <input
                   type="checkbox"
                   name="unassigned"
-                  value="1"
-                  defaultChecked={filters.unassigned}
+                  checked={liveFilters.values.unassigned}
+                  onChange={(e) =>
+                    liveFilters.setImmediate("unassigned", e.target.checked)
+                  }
                 />
                 <span>بدون مسئول</span>
               </label>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link
-                href="/tasks"
-                className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            {liveFilters.hasActiveFilters && (
+              <button
+                type="button"
+                onClick={liveFilters.clearFilters}
+                className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
               >
-                پاک کردن فیلترها
-              </Link>
-              <Button type="submit" variant="secondary" size="sm">
-                اعمال فیلتر
-              </Button>
-            </div>
+                پاک‌کردن فیلترها
+              </button>
+            )}
           </div>
         </form>
       </Card>
@@ -663,11 +690,7 @@ export function KanbanWorkspace({
                         triggerSize="icon"
                         triggerClassName="h-8 w-8"
                         title="حذف تسک"
-                        description={
-                          t.scheduleCount > 0
-                            ? `آیا از حذف تسک «${t.title}» مطمئن هستید؟ ${toPersianDigits(t.scheduleCount)} برنامه متصل نیز حذف می‌شوند.`
-                            : `آیا از حذف تسک «${t.title}» مطمئن هستید؟`
-                        }
+                        description={`آیا از حذف تسک «${t.title}» مطمئن هستید؟`}
                         confirmLabel="حذف شود"
                         onConfirm={() => archiveTaskAction(t.id, false)}
                       />

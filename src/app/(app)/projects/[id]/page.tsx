@@ -71,7 +71,7 @@ export default async function ProjectDetailPage({
         timeRangeLabel:
           ev.startAt && ev.endAt
             ? `${formatTehranTime(ev.startAt)} تا ${formatTehranTime(ev.endAt)}`
-            : "بدون ساعت مشخص",
+            : null,
         assignees: ev.assignees.map(
           (a) => `${a.employee.firstName} ${a.employee.lastName}`
         ),

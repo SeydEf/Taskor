@@ -4,7 +4,6 @@ import {
   formatJalaliAscii,
   formatJalaliDate,
   formatJalaliDateTime,
-  formatTehranTime,
 } from "@/lib/jalali";
 import { getTaskDetail } from "@/modules/tasks/service";
 import { TaskDetailWorkspace } from "./TaskDetailWorkspace";
@@ -75,19 +74,6 @@ export default async function TaskDetailPage({
           jobTitle: a.employee.jobTitle,
         })),
       }}
-      scheduleEvents={task.scheduleEvents.map((ev) => ({
-        id: ev.id,
-        title: ev.title,
-        dateLabel: formatJalaliDate(ev.eventDate),
-        timeLabel:
-          ev.startAt && ev.endAt
-            ? `${formatTehranTime(ev.startAt)} تا ${formatTehranTime(ev.endAt)}`
-            : "بدون ساعت مشخص",
-        status: ev.status,
-        assignees: ev.assignees.map(
-          (a) => `${a.employee.firstName} ${a.employee.lastName}`
-        ),
-      }))}
       attachments={attachments}
       activities={activities}
       projects={projects.map((p) => ({

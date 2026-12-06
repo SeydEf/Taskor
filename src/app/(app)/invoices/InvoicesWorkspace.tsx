@@ -6,6 +6,7 @@ import { Edit2, Eye, Plus, Search, Trash2 } from "lucide-react";
 import type { InvoiceStatus } from "@prisma/client";
 import { INVOICE_STATUS_LABELS } from "@/lib/labels";
 import { formatToman, toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import { archiveInvoiceAction } from "@/modules/invoices/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -14,6 +15,7 @@ import { ExportToolbar } from "@/components/shared/ExportToolbar";
 import { Pagination } from "@/components/shared/Pagination";
 import type { LookupOption } from "@/components/shared/TaskFormModal";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import {
   InvoiceFormModal,
   type EditableInvoice,
@@ -62,6 +64,12 @@ export function InvoicesWorkspace({
     editing?: EditableInvoice;
   }>({ open: false });
 
+  const liveFilters = useLiveFilters({
+    basePath: "/invoices",
+    initialFilters: filters,
+    defaults: { status: "ALL", sortBy: "receivedAt", sortDir: "desc" },
+  });
+
   function buildQueryString(nextPage?: number) {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
@@ -102,18 +110,34 @@ export function InvoicesWorkspace({
 
       {/* Filters */}
       <Card className="no-print p-3">
-        <form method="GET" action="/invoices" className="space-y-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            liveFilters.applyNow();
+          }}
+          className="space-y-2"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
               <Input
                 name="q"
-                defaultValue={filters.q}
+                value={liveFilters.values.q}
+                onChange={(e) => liveFilters.setDebounced("q", e.target.value)}
                 placeholder="شماره فاکتور، فروشنده، شرح..."
                 className="ps-9"
               />
             </div>
-            <Select name="status" defaultValue={filters.status}>
+            <Select
+              name="status"
+              value={liveFilters.values.status}
+              onChange={(e) =>
+                liveFilters.setImmediate(
+                  "status",
+                  e.target.value as InvoiceStatus | "ALL"
+                )
+              }
+            >
               <option value="ALL">همه وضعیت‌ها</option>
               {Object.entries(INVOICE_STATUS_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -123,65 +147,98 @@ export function InvoicesWorkspace({
             </Select>
             <Input
               name="vendor"
-              defaultValue={filters.vendor}
+              value={liveFilters.values.vendor}
+              onChange={(e) =>
+                liveFilters.setDebounced("vendor", e.target.value)
+              }
               placeholder="فیلتر فروشنده..."
             />
             <Input
               name="deliveredBy"
-              defaultValue={filters.deliveredBy}
+              value={liveFilters.values.deliveredBy}
+              onChange={(e) =>
+                liveFilters.setDebounced("deliveredBy", e.target.value)
+              }
               placeholder="فیلتر تحویل‌دهنده..."
             />
-            <Select name="projectId" defaultValue={filters.projectId}>
-              <option value="">همه پروژه‌ها</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
+            <SearchableSelect
+              name="projectId"
+              options={projects}
+              value={liveFilters.values.projectId}
+              emptyLabel="همه پروژه‌ها"
+              placeholder="جست‌وجوی پروژه..."
+              onChange={(val) => liveFilters.setImmediate("projectId", val)}
+            />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
             <JalaliDatePicker
               name="dateFrom"
-              defaultValue={filters.dateFrom}
+              value={liveFilters.values.dateFrom}
+              onChange={(v) => liveFilters.setImmediate("dateFrom", v)}
               placeholder="از تاریخ دریافت"
             />
             <JalaliDatePicker
               name="dateTo"
-              defaultValue={filters.dateTo}
+              value={liveFilters.values.dateTo}
+              onChange={(v) => liveFilters.setImmediate("dateTo", v)}
               placeholder="تا تاریخ دریافت"
             />
             <Input
               name="minAmount"
               dir="ltr"
               className="text-left"
-              defaultValue={filters.minAmount}
+              value={liveFilters.values.minAmount}
+              onChange={(e) =>
+                liveFilters.setDebounced("minAmount", e.target.value)
+              }
               placeholder="حداقل مبلغ"
             />
             <Input
               name="maxAmount"
               dir="ltr"
               className="text-left"
-              defaultValue={filters.maxAmount}
+              value={liveFilters.values.maxAmount}
+              onChange={(e) =>
+                liveFilters.setDebounced("maxAmount", e.target.value)
+              }
               placeholder="حداکثر مبلغ"
             />
-            <Select name="sortBy" defaultValue={filters.sortBy}>
+            <Select
+              name="sortBy"
+              value={liveFilters.values.sortBy}
+              onChange={(e) =>
+                liveFilters.setImmediate("sortBy", e.target.value)
+              }
+            >
               <option value="receivedAt">مرتب‌سازی: تاریخ</option>
               <option value="amount">مبلغ</option>
               <option value="status">وضعیت</option>
               <option value="invoiceNumber">شماره فاکتور</option>
             </Select>
-            <div className="flex gap-2">
-              <Select name="sortDir" defaultValue={filters.sortDir} className="w-24">
-                <option value="desc">نزولی</option>
-                <option value="asc">صعودی</option>
-              </Select>
-              <Button type="submit" variant="secondary" className="flex-1">
-                فیلتر
-              </Button>
-            </div>
+            <Select
+              name="sortDir"
+              value={liveFilters.values.sortDir}
+              onChange={(e) =>
+                liveFilters.setImmediate("sortDir", e.target.value)
+              }
+            >
+              <option value="desc">نزولی</option>
+              <option value="asc">صعودی</option>
+            </Select>
           </div>
+
+          {liveFilters.hasActiveFilters && (
+            <div className="flex justify-end pt-0.5">
+              <button
+                type="button"
+                onClick={liveFilters.clearFilters}
+                className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+              >
+                پاک‌کردن فیلترها
+              </button>
+            </div>
+          )}
         </form>
       </Card>
 

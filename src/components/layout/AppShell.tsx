@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import {
   BarChart3,
   CalendarCheck2,
@@ -23,9 +23,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/modules/auth/actions";
+import { NavigationHistoryTracker } from "@/components/shared/SmartBackButton";
 import { Badge, Button } from "@/components/ui/primitives";
 import { ThemeToggle } from "./ThemeToggle";
 import { NAV_ITEMS, type NavItem } from "./nav-items";
+import { GlobalLookupsProvider } from "./GlobalLookupsContext";
 import { QuickAddModal, type GlobalLookupOptions } from "./QuickAddModal";
 
 const ICON_MAP = {
@@ -196,7 +198,9 @@ export function AppShell({
         </header>
 
         <main className="flex-1 p-4 pb-24 lg:p-6 lg:pb-8 max-w-[1600px] w-full mx-auto">
-          {children}
+          <GlobalLookupsProvider value={lookups}>
+            {children}
+          </GlobalLookupsProvider>
         </main>
       </div>
 
@@ -318,6 +322,10 @@ export function AppShell({
         onClose={() => setQuickAddOpen(false)}
         lookups={lookups}
       />
+
+      <Suspense fallback={null}>
+        <NavigationHistoryTracker />
+      </Suspense>
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import type { InvoiceStatus, Prisma } from "@prisma/client";
+import type { Invoice, InvoiceStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { parseJalaliToUtc } from "@/lib/jalali";
+import { formatJalaliAscii, parseJalaliToUtc } from "@/lib/jalali";
 import { INVOICE_STATUS_LABELS } from "@/lib/labels";
 import { logActivity } from "@/modules/activity/service";
 import {
@@ -23,6 +23,32 @@ export interface ListInvoicesParams {
   sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+}
+
+function buildInvoiceSnapshot(inv: Invoice) {
+  return {
+    id: inv.id,
+    invoiceNumber: inv.invoiceNumber,
+    vendor: inv.vendor,
+    deliveredBy: inv.deliveredBy,
+    issuedAtJalali: inv.issuedAt ? formatJalaliAscii(inv.issuedAt) : "",
+    receivedAtJalali: formatJalaliAscii(inv.receivedAt),
+    amount: inv.amount.toString(),
+    currency: inv.currency,
+    category: inv.category,
+    description: inv.description,
+    managerNotes: inv.managerNotes,
+    handedToCommerceAtJalali: inv.handedToCommerceAt
+      ? formatJalaliAscii(inv.handedToCommerceAt)
+      : "",
+    commerceReceiver: inv.commerceReceiver,
+    handedToAccountingAtJalali: inv.handedToAccountingAt
+      ? formatJalaliAscii(inv.handedToAccountingAt)
+      : "",
+    accountingReceiver: inv.accountingReceiver,
+    status: inv.status,
+    projectId: inv.projectId,
+  };
 }
 
 export async function listInvoices({
@@ -178,12 +204,7 @@ export async function createInvoice(actorId: string, input: InvoiceInput) {
       entityId: inv.id,
       action: "CREATED",
       description: `ثبت فاکتور شماره ${inv.invoiceNumber} (${inv.vendor})`,
-      newData: {
-        invoiceNumber: inv.invoiceNumber,
-        vendor: inv.vendor,
-        amount: inv.amount.toString(),
-        status: inv.status,
-      },
+      newData: buildInvoiceSnapshot(inv),
     });
 
     return inv;
@@ -248,14 +269,8 @@ export async function updateInvoice(
         existing.status !== updated.status
           ? `تغییر وضعیت فاکتور «${updated.invoiceNumber}» به «${INVOICE_STATUS_LABELS[updated.status].label}»`
           : `ویرایش فاکتور شماره ${updated.invoiceNumber}`,
-      oldData: {
-        status: existing.status,
-        amount: existing.amount.toString(),
-      },
-      newData: {
-        status: updated.status,
-        amount: updated.amount.toString(),
-      },
+      oldData: buildInvoiceSnapshot(existing),
+      newData: buildInvoiceSnapshot(updated),
     });
 
     return updated;
@@ -302,12 +317,8 @@ export async function transitionInvoiceStatus(
       entityId: updated.id,
       action: "HANDOVER_OR_STATUS",
       description: `تغییر وضعیت فاکتور ${updated.invoiceNumber} به «${INVOICE_STATUS_LABELS[updated.status].label}»${input.receiverName ? ` (تحویل‌گیرنده: ${input.receiverName})` : ""}`,
-      oldData: { status: existing.status },
-      newData: {
-        status: updated.status,
-        receiverName: input.receiverName || null,
-        notes: input.notes || null,
-      },
+      oldData: buildInvoiceSnapshot(existing),
+      newData: buildInvoiceSnapshot(updated),
     });
 
     return updated;
@@ -332,6 +343,7 @@ export async function archiveInvoice(actorId: string, id: string) {
       entityId: updated.id,
       action: "DELETED",
       description: `حذف فاکتور شماره ${updated.invoiceNumber} (${updated.vendor})`,
+      oldData: buildInvoiceSnapshot(existing),
     });
 
     return updated;

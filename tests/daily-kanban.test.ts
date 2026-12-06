@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDailyKanbanItems } from "@/app/(app)/daily/DailyKanbanBoard";
 import type { DailyEventItem } from "@/app/(app)/daily/DailyOperationsWorkspace";
+import { moveScheduleEventSchema } from "@/modules/schedule/validators";
 
 function makeEvent(overrides: Partial<DailyEventItem>): DailyEventItem {
   return {
@@ -9,8 +10,6 @@ function makeEvent(overrides: Partial<DailyEventItem>): DailyEventItem {
     description: null,
     projectId: null,
     projectLabel: null,
-    taskId: null,
-    taskTitle: null,
     teamId: null,
     teamName: null,
     location: null,
@@ -21,6 +20,9 @@ function makeEvent(overrides: Partial<DailyEventItem>): DailyEventItem {
     endTime: "11:00",
     startHour: 9,
     status: "PLANNED",
+    priority: "MEDIUM",
+    color: null,
+    sortOrder: 0,
     assigneeIds: [],
     assigneeNames: [],
     hasConflict: false,
@@ -48,5 +50,34 @@ describe("daily kanban board items builder", () => {
     expect(res.map((r) => r.id)).toEqual(["t-1", "ov-1"]);
     expect(res[0].isOverdueCarryover).toBe(false);
     expect(res[1].isOverdueCarryover).toBe(true);
+  });
+
+  it("sorts items ascending by sortOrder for priority ordering", () => {
+    const unordered = [
+      makeEvent({ id: "ev-b", sortOrder: 2 }),
+      makeEvent({ id: "ev-a", sortOrder: 0 }),
+      makeEvent({ id: "ev-c", sortOrder: 1 }),
+    ];
+    const res = buildDailyKanbanItems(unordered, [], false);
+    expect(res.map((r) => r.id)).toEqual(["ev-a", "ev-c", "ev-b"]);
+  });
+
+  it("validates moveScheduleEventSchema inputs", () => {
+    const ok = moveScheduleEventSchema.safeParse({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      targetStatus: "IN_PROGRESS",
+      orderedEventIds: [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+      ],
+    });
+    expect(ok.success).toBe(true);
+
+    const emptyOrder = moveScheduleEventSchema.safeParse({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      targetStatus: "PLANNED",
+      orderedEventIds: [],
+    });
+    expect(emptyOrder.success).toBe(false);
   });
 });

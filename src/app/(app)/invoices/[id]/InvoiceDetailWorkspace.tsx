@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ArrowRight, Edit2, Printer, Trash2 } from "lucide-react";
+import { Edit2, Printer, Trash2 } from "lucide-react";
 import { INVOICE_STATUS_LABELS } from "@/lib/labels";
 import { formatToman, toPersianDigits } from "@/lib/persian";
 import type { ActionState } from "@/modules/auth/actions";
@@ -16,6 +15,7 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
   type AttachmentRow,
@@ -69,13 +69,10 @@ export function InvoiceDetailWorkspace({
     <div className="space-y-5">
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            href="/invoices"
-            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            <span>بازگشت به فهرست فاکتورها</span>
-          </Link>
+          <SmartBackButton
+            fallbackHref="/invoices"
+            fallbackLabel="بازگشت به فهرست فاکتورها"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               فاکتور شماره {toPersianDigits(invoice.invoiceNumber)}

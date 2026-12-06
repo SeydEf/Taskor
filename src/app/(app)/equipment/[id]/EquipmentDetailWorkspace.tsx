@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ArrowRight, Edit2, Printer, Trash2 } from "lucide-react";
+import { Copy, Edit2, Printer, Trash2 } from "lucide-react";
 import { EQUIPMENT_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
 import type { ActionState } from "@/modules/auth/actions";
@@ -15,6 +15,7 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
   type AttachmentRow,
@@ -74,7 +75,7 @@ export function EquipmentDetailWorkspace({
   categories,
   todayJalali,
 }: EquipmentDetailWorkspaceProps) {
-  const [editOpen, setEditOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"edit" | "duplicate" | null>(null);
   const [moveState, moveAction, movePending] = useActionState(
     recordEquipmentMovementAction,
     INITIAL_STATE
@@ -86,13 +87,10 @@ export function EquipmentDetailWorkspace({
     <div className="space-y-5">
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            href="/equipment"
-            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            <span>بازگشت به فهرست تجهیزات</span>
-          </Link>
+          <SmartBackButton
+            fallbackHref="/equipment"
+            fallbackLabel="بازگشت به فهرست تجهیزات"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               {equipment.name}
@@ -119,7 +117,15 @@ export function EquipmentDetailWorkspace({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setEditOpen(true)}
+            onClick={() => setModalMode("duplicate")}
+          >
+            <Copy className="h-4 w-4" />
+            <span>داپلیکیت</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setModalMode("edit")}
           >
             <Edit2 className="h-4 w-4" />
             <span>ویرایش</span>
@@ -338,9 +344,10 @@ export function EquipmentDetailWorkspace({
       </div>
 
       <EquipmentFormModal
-        open={editOpen}
-        editing={equipment}
-        onClose={() => setEditOpen(false)}
+        open={modalMode !== null}
+        editing={modalMode === "edit" ? equipment : undefined}
+        duplicating={modalMode === "duplicate" ? equipment : undefined}
+        onClose={() => setModalMode(null)}
         projects={projects}
         tasks={tasks}
         categories={categories}

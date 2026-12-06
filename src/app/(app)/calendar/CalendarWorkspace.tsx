@@ -1,19 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import type { ScheduleStatus } from "@prisma/client";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
+import { useEffect, useState } from "react";
+import type { Priority, ScheduleStatus } from "@prisma/client";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Edit2,
+  MapPin,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import { PRIORITY_LABELS, SCHEDULE_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
-import { archiveScheduleEventAction } from "@/modules/schedule/actions";
+import { useLiveFilters } from "@/lib/use-live-filters";
+import {
+  archiveScheduleEventAction,
+  updateScheduleStatusAction,
+} from "@/modules/schedule/actions";
 import { Badge, Button, Card, Select } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   ScheduleEventModal,
   type EditableScheduleEvent,
 } from "@/components/shared/ScheduleEventModal";
-import type { LookupOption } from "@/components/shared/TaskFormModal";
+import type {
+  LookupOption,
+  TaskStatusOption,
+} from "@/components/shared/TaskFormModal";
 
 export interface CalendarDayCell {
   jalaliKey: string;
@@ -24,15 +41,16 @@ export interface CalendarDayCell {
     title: string;
     description: string | null;
     projectId: string | null;
-    taskId: string | null;
     teamId: string | null;
     location: string | null;
     eventDateJalali: string;
     hasTime: boolean;
     startTime: string;
     endTime: string;
-    timeLabel: string;
+    timeLabel: string | null;
     status: ScheduleStatus;
+    priority: Priority;
+    color: string | null;
     projectLabel: string | null;
     assigneeIds: string[];
     assignees: string[];
@@ -49,11 +67,31 @@ interface CalendarWorkspaceProps {
   projects: LookupOption[];
   employees: LookupOption[];
   teams: LookupOption[];
+  statuses: TaskStatusOption[];
   filters: {
     employeeId: string;
     teamId: string;
     projectId: string;
   };
+}
+
+const GRID_COLS_BY_COUNT: Record<number, string> = {
+  7: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7",
+  6: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
+  5: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  3: "grid-cols-1 md:grid-cols-2 xl:grid-cols-3",
+  2: "grid-cols-1 md:grid-cols-2",
+  1: "grid-cols-1",
+};
+
+function getScaleStorageKey(view: "week" | "month"): string {
+  return `taskor:calendar-card-scale:${view}`;
+}
+
+function clampScale(val: number): number {
+  if (!Number.isFinite(val)) return 1;
+  return Math.max(1, Math.min(7, Math.round(val)));
 }
 
 export function CalendarWorkspace({
@@ -66,12 +104,46 @@ export function CalendarWorkspace({
   projects,
   employees,
   teams,
+  statuses,
   filters,
 }: CalendarWorkspaceProps) {
   const [modal, setModal] = useState<{
     open: boolean;
     initial?: Partial<EditableScheduleEvent>;
   }>({ open: false });
+  const [cardScale, setCardScale] = useState(1);
+
+  const liveFilters = useLiveFilters({
+    basePath: "/calendar",
+    initialFilters: filters,
+    fixedParams: { view, date: currentJalali },
+  });
+
+  useEffect(() => {
+    if (view !== "week" && view !== "month") return;
+    try {
+      const saved = window.localStorage.getItem(getScaleStorageKey(view));
+      setCardScale(saved ? clampScale(Number(saved)) : 1);
+    } catch {
+      setCardScale(1);
+    }
+  }, [view]);
+
+  function handleScaleChange(nextVal: number) {
+    const clamped = clampScale(nextVal);
+    setCardScale(clamped);
+    if (view === "week" || view === "month") {
+      try {
+        window.localStorage.setItem(getScaleStorageKey(view), String(clamped));
+      } catch {
+        // Ignore storage write errors
+      }
+    }
+  }
+
+  const columns = view === "day" ? 1 : 8 - cardScale;
+  const showExpandedDetails = columns <= 4;
+  const showDescription = columns <= 2;
 
   function buildHref(nextView: "day" | "week" | "month", dateStr: string) {
     const params = new URLSearchParams();
@@ -146,7 +218,7 @@ export function CalendarWorkspace({
             onClick={() =>
               setModal({
                 open: true,
-                initial: { eventDateJalali: currentJalali, hasTime: true },
+                initial: { eventDateJalali: currentJalali, hasTime: false },
               })
             }
           >
@@ -158,14 +230,14 @@ export function CalendarWorkspace({
 
       {/* Filters */}
       <Card className="p-3">
-        <form
-          method="GET"
-          action="/calendar"
-          className="grid grid-cols-1 sm:grid-cols-4 gap-2"
-        >
-          <input type="hidden" name="view" value={view} />
-          <input type="hidden" name="date" value={currentJalali} />
-          <Select name="employeeId" defaultValue={filters.employeeId}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <Select
+            name="employeeId"
+            value={liveFilters.values.employeeId}
+            onChange={(e) =>
+              liveFilters.setImmediate("employeeId", e.target.value)
+            }
+          >
             <option value="">همه نیروها</option>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
@@ -173,7 +245,11 @@ export function CalendarWorkspace({
               </option>
             ))}
           </Select>
-          <Select name="teamId" defaultValue={filters.teamId}>
+          <Select
+            name="teamId"
+            value={liveFilters.values.teamId}
+            onChange={(e) => liveFilters.setImmediate("teamId", e.target.value)}
+          >
             <option value="">همه تیم‌ها</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -181,28 +257,59 @@ export function CalendarWorkspace({
               </option>
             ))}
           </Select>
-          <Select name="projectId" defaultValue={filters.projectId}>
-            <option value="">همه پروژه‌ها</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit" variant="secondary">
-            فیلتر
-          </Button>
-        </form>
+          <SearchableSelect
+            name="projectId"
+            options={projects}
+            value={liveFilters.values.projectId}
+            emptyLabel="همه پروژه‌ها"
+            placeholder="جست‌وجوی پروژه..."
+            onChange={(val) => liveFilters.setImmediate("projectId", val)}
+          />
+        </div>
+
+        {liveFilters.hasActiveFilters && (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={liveFilters.clearFilters}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+            >
+              پاک‌کردن فیلترها
+            </button>
+          </div>
+        )}
+
+        {(view === "week" || view === "month") && (
+          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
+              <span className="font-medium">اندازه کارت‌های تاریخ:</span>
+              <Badge className="text-[11px]">
+                {toPersianDigits(columns)} ستونه
+              </Badge>
+            </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-64">
+              <span className="text-[11px] text-slate-400 shrink-0">کوچک</span>
+              <input
+                type="range"
+                min={1}
+                max={7}
+                step={1}
+                value={cardScale}
+                onChange={(e) => handleScaleChange(Number(e.target.value))}
+                aria-label="اندازه کارت‌های تاریخ"
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+              <span className="text-[11px] text-slate-400 shrink-0">بزرگ</span>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Calendar Grid */}
       <div
         className={`grid gap-3 ${
-          view === "day"
-            ? "grid-cols-1"
-            : view === "week"
-              ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-7"
-              : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"
+          GRID_COLS_BY_COUNT[columns] ?? GRID_COLS_BY_COUNT[7]
         }`}
       >
         {days.map((day) => {
@@ -226,7 +333,7 @@ export function CalendarWorkspace({
                   onClick={() =>
                     setModal({
                       open: true,
-                      initial: { eventDateJalali: day.jalaliKey, hasTime: true },
+                      initial: { eventDateJalali: day.jalaliKey, hasTime: false },
                     })
                   }
                   className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800"
@@ -242,42 +349,84 @@ export function CalendarWorkspace({
                 <div className="space-y-1.5">
                   {day.events.map((ev) => {
                     const st = SCHEDULE_STATUS_LABELS[ev.status];
+                    const pr = PRIORITY_LABELS[ev.priority];
                     return (
                       <div
                         key={ev.id}
-                        className="group rounded-lg border border-slate-200/80 bg-slate-50/80 p-2 text-xs hover:border-blue-300 dark:border-slate-800 dark:bg-slate-800/50"
+                        className={`group rounded-lg border border-slate-200/80 bg-slate-50/80 text-xs hover:border-blue-300 dark:border-slate-800 dark:bg-slate-800/50 ${
+                          showExpandedDetails ? "p-2.5 space-y-1.5" : "p-2"
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setModal({
-                                open: true,
-                                initial: {
-                                  id: ev.id,
-                                  title: ev.title,
-                                  description: ev.description,
-                                  projectId: ev.projectId,
-                                  taskId: ev.taskId,
-                                  teamId: ev.teamId,
-                                  location: ev.location,
-                                  eventDateJalali: ev.eventDateJalali,
-                                  hasTime: ev.hasTime,
-                                  startTime: ev.startTime,
-                                  endTime: ev.endTime,
-                                  status: ev.status,
-                                  assigneeIds: ev.assigneeIds,
-                                },
-                              })
-                            }
-                            className="flex-1 text-right font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400 truncate cursor-pointer"
+                        <div className="flex items-start justify-between gap-1.5">
+                          <Link
+                            href={`/schedule/${ev.id}`}
+                            className={`flex flex-1 items-start gap-1.5 text-right font-semibold text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400 ${
+                              showExpandedDetails ? "min-w-0" : "truncate"
+                            }`}
                           >
-                            {ev.title}
-                          </button>
+                            {ev.color && (
+                              <span
+                                className="mt-1 h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: ev.color }}
+                              />
+                            )}
+                            <span
+                              className={
+                                showExpandedDetails
+                                  ? "whitespace-normal wrap-break-word leading-5"
+                                  : "truncate"
+                              }
+                            >
+                              {ev.title}
+                            </span>
+                          </Link>
                           <div className="flex items-center gap-0.5 shrink-0">
-                            <Badge className={`text-[10px] ${st.className}`}>
-                              {toPersianDigits(ev.timeLabel)}
-                            </Badge>
+                            {ev.timeLabel && (
+                              <Badge className={`text-[10px] ${st.className}`}>
+                                {toPersianDigits(ev.timeLabel)}
+                              </Badge>
+                            )}
+                            {ev.status !== "COMPLETED" && (
+                              <button
+                                type="button"
+                                aria-label="علامت‌گذاری به‌عنوان انجام‌شده"
+                                title="علامت‌گذاری به‌عنوان انجام‌شده"
+                                onClick={() =>
+                                  updateScheduleStatusAction(ev.id, "COMPLETED")
+                                }
+                                className="inline-flex h-6 w-6 items-center justify-center rounded text-emerald-600 hover:bg-emerald-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto transition-opacity cursor-pointer dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="ویرایش برنامه"
+                              onClick={() =>
+                                setModal({
+                                  open: true,
+                                  initial: {
+                                    id: ev.id,
+                                    title: ev.title,
+                                    description: ev.description,
+                                    projectId: ev.projectId,
+                                    teamId: ev.teamId,
+                                    location: ev.location,
+                                    eventDateJalali: ev.eventDateJalali,
+                                    hasTime: ev.hasTime,
+                                    startTime: ev.startTime,
+                                    endTime: ev.endTime,
+                                    status: ev.status,
+                                    priority: ev.priority,
+                                    color: ev.color,
+                                    assigneeIds: ev.assigneeIds,
+                                  },
+                                })
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-slate-700"
+                            >
+                              <Edit2 className="h-3 w-3" />
+                            </button>
                             <ConfirmDialog
                               triggerIcon={<Trash2 className="h-3 w-3 text-rose-500" />}
                               triggerAriaLabel="حذف برنامه"
@@ -291,8 +440,38 @@ export function CalendarWorkspace({
                             />
                           </div>
                         </div>
+                        {showExpandedDetails && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge className={`text-[10px] ${st.className}`}>
+                              {st.label}
+                            </Badge>
+                            <Badge className={`text-[10px] ${pr.className}`}>
+                              {pr.label}
+                            </Badge>
+                            {ev.projectLabel && (
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {ev.projectLabel}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {showExpandedDetails && ev.location && (
+                          <p className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span>{ev.location}</span>
+                          </p>
+                        )}
+                        {showDescription && ev.description && (
+                          <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 line-clamp-3 whitespace-pre-line">
+                            {ev.description}
+                          </p>
+                        )}
                         {ev.assignees.length > 0 && (
-                          <p className="mt-1 text-[11px] text-slate-500 truncate">
+                          <p
+                            className={`mt-1 text-[11px] text-slate-500 ${
+                              showExpandedDetails ? "leading-4" : "truncate"
+                            }`}
+                          >
                             {ev.assignees.join("، ")}
                           </p>
                         )}
@@ -314,6 +493,7 @@ export function CalendarWorkspace({
         projects={projects}
         employees={employees}
         teams={teams}
+        statuses={statuses}
       />
     </div>
   );

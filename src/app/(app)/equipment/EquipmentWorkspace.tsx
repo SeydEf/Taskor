@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Edit2, Eye, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { Copy, Edit2, Eye, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import type { EquipmentStatus } from "@prisma/client";
 import { EQUIPMENT_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import { archiveEquipmentAction } from "@/modules/equipment/actions";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -13,6 +14,7 @@ import { ExportToolbar } from "@/components/shared/ExportToolbar";
 import { Pagination } from "@/components/shared/Pagination";
 import type { LookupOption } from "@/components/shared/TaskFormModal";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import {
   EquipmentFormModal,
   type EditableEquipment,
@@ -57,7 +59,14 @@ export function EquipmentWorkspace({
   const [modal, setModal] = useState<{
     open: boolean;
     editing?: EditableEquipment;
+    duplicating?: EditableEquipment;
   }>({ open: false });
+
+  const liveFilters = useLiveFilters({
+    basePath: "/equipment",
+    initialFilters: filters,
+    defaults: { status: "ALL", sortBy: "receivedAt", sortDir: "desc" },
+  });
 
   function buildQueryString(nextPage?: number) {
     const params = new URLSearchParams();
@@ -97,18 +106,34 @@ export function EquipmentWorkspace({
 
       {/* Search & Filters */}
       <Card className="no-print p-3">
-        <form method="GET" action="/equipment" className="space-y-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            liveFilters.applyNow();
+          }}
+          className="space-y-2"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <div className="relative lg:col-span-2">
               <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
               <Input
                 name="q"
-                defaultValue={filters.q}
+                value={liveFilters.values.q}
+                onChange={(e) => liveFilters.setDebounced("q", e.target.value)}
                 placeholder="جست‌وجوی نام، کد رهگیری، برند، مدل یا شماره سریال..."
                 className="ps-9"
               />
             </div>
-            <Select name="status" defaultValue={filters.status}>
+            <Select
+              name="status"
+              value={liveFilters.values.status}
+              onChange={(e) =>
+                liveFilters.setImmediate(
+                  "status",
+                  e.target.value as EquipmentStatus | "ALL"
+                )
+              }
+            >
               <option value="ALL">همه وضعیت‌ها</option>
               {Object.entries(EQUIPMENT_STATUS_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -116,7 +141,13 @@ export function EquipmentWorkspace({
                 </option>
               ))}
             </Select>
-            <Select name="category" defaultValue={filters.category}>
+            <Select
+              name="category"
+              value={liveFilters.values.category}
+              onChange={(e) =>
+                liveFilters.setImmediate("category", e.target.value)
+              }
+            >
               <option value="">همه دسته‌بندی‌ها</option>
               {categories.map((c) => (
                 <option key={c} value={c}>
@@ -124,41 +155,53 @@ export function EquipmentWorkspace({
                 </option>
               ))}
             </Select>
-            <Select name="projectId" defaultValue={filters.projectId}>
-              <option value="">همه پروژه‌ها</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
+            <SearchableSelect
+              name="projectId"
+              options={projects}
+              value={liveFilters.values.projectId}
+              emptyLabel="همه پروژه‌ها"
+              placeholder="جست‌وجوی پروژه..."
+              onChange={(val) => liveFilters.setImmediate("projectId", val)}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-500">مرتب‌سازی:</span>
-              <Select name="sortBy" defaultValue={filters.sortBy} className="w-36 h-8 text-xs">
+              <Select
+                name="sortBy"
+                value={liveFilters.values.sortBy}
+                onChange={(e) =>
+                  liveFilters.setImmediate("sortBy", e.target.value)
+                }
+                className="w-36 h-8 text-xs"
+              >
                 <option value="receivedAt">تاریخ ورود</option>
                 <option value="name">نام تجهیز</option>
                 <option value="status">وضعیت</option>
                 <option value="trackingCode">کد رهگیری</option>
               </Select>
-              <Select name="sortDir" defaultValue={filters.sortDir} className="w-28 h-8 text-xs">
+              <Select
+                name="sortDir"
+                value={liveFilters.values.sortDir}
+                onChange={(e) =>
+                  liveFilters.setImmediate("sortDir", e.target.value)
+                }
+                className="w-28 h-8 text-xs"
+              >
                 <option value="desc">نزولی</option>
                 <option value="asc">صعودی</option>
               </Select>
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/equipment"
-                className="text-xs text-slate-500 hover:text-slate-700"
+            {liveFilters.hasActiveFilters && (
+              <button
+                type="button"
+                onClick={liveFilters.clearFilters}
+                className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
               >
-                پاک‌کردن
-              </Link>
-              <Button type="submit" variant="secondary" size="sm">
-                اعمال فیلتر
-              </Button>
-            </div>
+                پاک‌کردن فیلترها
+              </button>
+            )}
           </div>
         </form>
       </Card>
@@ -259,6 +302,19 @@ export function EquipmentWorkspace({
                             size="icon"
                             className="h-8 w-8"
                             onClick={() =>
+                              setModal({ open: true, duplicating: eq })
+                            }
+                            title="داپلیکیت"
+                            aria-label="داپلیکیت تجهیز"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() =>
                               setModal({ open: true, editing: eq })
                             }
                             title="ویرایش"
@@ -323,6 +379,14 @@ export function EquipmentWorkspace({
                         type="button"
                         variant="ghost"
                         size="sm"
+                        onClick={() => setModal({ open: true, duplicating: eq })}
+                      >
+                        داپلیکیت
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setModal({ open: true, editing: eq })}
                       >
                         ویرایش
@@ -356,6 +420,7 @@ export function EquipmentWorkspace({
       <EquipmentFormModal
         open={modal.open}
         editing={modal.editing}
+        duplicating={modal.duplicating}
         onClose={() => setModal({ open: false })}
         projects={projects}
         tasks={tasks}

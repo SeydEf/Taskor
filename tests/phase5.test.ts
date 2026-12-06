@@ -6,7 +6,12 @@ import {
   shapePersianForPdf,
   type ExportColumn,
 } from "@/lib/export";
-import { equipmentSchema } from "@/modules/equipment/validators";
+import { expandEquipmentBatchInputs } from "@/modules/equipment/service";
+import {
+  equipmentBatchSchema,
+  equipmentExtraUnitsSchema,
+  equipmentSchema,
+} from "@/modules/equipment/validators";
 import { invoiceSchema, parseIntegerToman } from "@/modules/invoices/validators";
 
 describe("equipment and invoice validators", () => {
@@ -27,6 +32,78 @@ describe("equipment and invoice validators", () => {
       quantity: "0",
     });
     expect(zeroQty.success).toBe(false);
+  });
+
+  it("validates and expands multi-item and split-unit equipment batches", () => {
+    const parsed = equipmentBatchSchema.safeParse([
+      {
+        name: "دوربین داهوا",
+        quantity: 2,
+        isBulk: false,
+        trackingCode: "EQ-CUSTOM",
+        units: [
+          {
+            serialNumber: "SN-1",
+            status: "REGISTERED",
+            receivedAt: "۱۴۰۵/۰۲/۱۰",
+            deliveredBy: "احمد",
+            receivedBy: "رضا",
+            storageLocation: "انبار ۱",
+          },
+          {
+            serialNumber: "SN-2",
+            status: "IN_REPAIR",
+            receivedAt: "۱۴۰۵/۰۲/۱۱",
+            deliveredBy: "احمد",
+            receivedBy: "مهدی",
+            storageLocation: "میز تعمیر",
+          },
+        ],
+      },
+      {
+        name: "کابل شبکه",
+        quantity: 100,
+        isBulk: true,
+        units: [
+          {
+            serialNumber: "",
+            status: "REGISTERED",
+            receivedAt: "۱۴۰۵/۰۲/۱۰",
+            deliveredBy: "",
+            receivedBy: "",
+            storageLocation: "انبار",
+          },
+        ],
+      },
+    ]);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const expanded = expandEquipmentBatchInputs(parsed.data);
+      expect(expanded).toHaveLength(3);
+      expect(expanded[0].trackingCode).toBe("");
+      expect(expanded[0].quantity).toBe(1);
+      expect(expanded[0].serialNumber).toBe("SN-1");
+      expect(expanded[1].quantity).toBe(1);
+      expect(expanded[1].status).toBe("IN_REPAIR");
+      expect(expanded[1].storageLocation).toBe("میز تعمیر");
+      expect(expanded[2].quantity).toBe(100);
+    }
+
+    const mismatch = equipmentBatchSchema.safeParse([
+      {
+        name: "سوئیچ",
+        quantity: 2,
+        isBulk: false,
+        units: [{ status: "REGISTERED" }],
+      },
+    ]);
+    expect(mismatch.success).toBe(false);
+
+    const validExtras = equipmentExtraUnitsSchema.safeParse([
+      { serialNumber: "SN-EXTRA", status: "REGISTERED", receivedAt: "1405/02/12" },
+    ]);
+    expect(validExtras.success).toBe(true);
   });
 
   it("parses exact integer Toman amounts and rejects decimals or negatives", () => {

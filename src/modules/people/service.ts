@@ -1,8 +1,31 @@
-import type { Prisma } from "@prisma/client";
+import type { Employee, Prisma, Team } from "@prisma/client";
 import { db } from "@/lib/db";
 import { timeStringToMinutes } from "@/lib/labels";
 import { logActivity } from "@/modules/activity/service";
 import type { EmployeeInput, TeamInput } from "./validators";
+
+function buildEmployeeSnapshot(e: Employee) {
+  return {
+    firstName: e.firstName,
+    lastName: e.lastName,
+    phone: e.phone,
+    jobTitle: e.jobTitle,
+    notes: e.notes,
+    isActive: e.isActive,
+    workingDays: [...e.workingDays].sort((a, b) => a - b),
+    workStartMin: e.workStartMin,
+    workEndMin: e.workEndMin,
+  };
+}
+
+function buildTeamSnapshot(t: Team, memberIds: string[]) {
+  return {
+    name: t.name,
+    description: t.description,
+    leadId: t.leadId,
+    memberIds: [...memberIds].sort(),
+  };
+}
 
 export interface ListEmployeesParams {
   search?: string;
@@ -91,12 +114,7 @@ export async function createEmployee(actorId: string, input: EmployeeInput) {
       entityId: employee.id,
       action: "CREATED",
       description: `ثبت نیروی جدید: ${employee.firstName} ${employee.lastName}`,
-      newData: {
-        firstName: employee.firstName,
-        lastName: employee.lastName,
-        jobTitle: employee.jobTitle,
-        isActive: employee.isActive,
-      },
+      newData: buildEmployeeSnapshot(employee),
     });
 
     return employee;
@@ -138,20 +156,8 @@ export async function updateEmployee(
       entityId: updated.id,
       action: "UPDATED",
       description: `ویرایش اطلاعات نیرو: ${updated.firstName} ${updated.lastName}`,
-      oldData: {
-        firstName: existing.firstName,
-        lastName: existing.lastName,
-        isActive: existing.isActive,
-        workStartMin: existing.workStartMin,
-        workEndMin: existing.workEndMin,
-      },
-      newData: {
-        firstName: updated.firstName,
-        lastName: updated.lastName,
-        isActive: updated.isActive,
-        workStartMin: updated.workStartMin,
-        workEndMin: updated.workEndMin,
-      },
+      oldData: buildEmployeeSnapshot(existing),
+      newData: buildEmployeeSnapshot(updated),
     });
 
     return updated;
@@ -202,6 +208,7 @@ export async function archiveEmployee(actorId: string, id: string) {
       entityId: updated.id,
       action: "ARCHIVED",
       description: `بایگانی نیرو: ${updated.firstName} ${updated.lastName}`,
+      oldData: buildEmployeeSnapshot(existing),
     });
 
     return updated;
@@ -251,7 +258,7 @@ export async function createTeam(actorId: string, input: TeamInput) {
       entityId: team.id,
       action: "CREATED",
       description: `ایجاد تیم جدید: ${team.name}`,
-      newData: { name: team.name, memberCount: input.memberIds.length },
+      newData: buildTeamSnapshot(team, input.memberIds),
     });
 
     return team;
@@ -291,14 +298,11 @@ export async function updateTeam(
       entityId: updated.id,
       action: "UPDATED",
       description: `ویرایش تیم: ${updated.name}`,
-      oldData: {
-        name: existing.name,
-        memberCount: existing.members.length,
-      },
-      newData: {
-        name: updated.name,
-        memberCount: input.memberIds.length,
-      },
+      oldData: buildTeamSnapshot(
+        existing,
+        existing.members.map((m) => m.employeeId)
+      ),
+      newData: buildTeamSnapshot(updated, input.memberIds),
     });
 
     return updated;
@@ -307,7 +311,10 @@ export async function updateTeam(
 
 export async function archiveTeam(actorId: string, id: string) {
   return db.$transaction(async (tx) => {
-    const existing = await tx.team.findUnique({ where: { id } });
+    const existing = await tx.team.findUnique({
+      where: { id },
+      include: { members: true },
+    });
     if (!existing || existing.archivedAt) {
       throw new Error("تیم مورد نظر یافت نشد.");
     }
@@ -323,6 +330,10 @@ export async function archiveTeam(actorId: string, id: string) {
       entityId: updated.id,
       action: "ARCHIVED",
       description: `بایگانی تیم: ${updated.name}`,
+      oldData: buildTeamSnapshot(
+        existing,
+        existing.members.map((m) => m.employeeId)
+      ),
     });
 
     return updated;

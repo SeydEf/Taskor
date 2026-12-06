@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { InvoiceStatus } from "@prisma/client";
 import { INVOICE_STATUS_LABELS } from "@/lib/labels";
@@ -9,6 +9,7 @@ import { saveInvoiceAction } from "@/modules/invoices/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import type { LookupOption } from "@/components/shared/TaskFormModal";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface EditableInvoice {
   id: string;
@@ -33,6 +34,8 @@ export interface EditableInvoice {
 interface InvoiceFormModalProps {
   open: boolean;
   editing?: EditableInvoice;
+  readOnly?: boolean;
+  readOnlyHeader?: ReactNode;
   onClose: () => void;
   projects: LookupOption[];
   todayJalali: string;
@@ -43,6 +46,8 @@ const INITIAL_STATE: ActionState = {};
 export function InvoiceFormModal({
   open,
   editing,
+  readOnly = false,
+  readOnlyHeader,
   onClose,
   projects,
   todayJalali,
@@ -66,7 +71,11 @@ export function InvoiceFormModal({
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {editing ? "ویرایش فاکتور" : "ثبت فاکتور جدید"}
+            {readOnly
+              ? "نسخه قبلی فاکتور (فقط خواندنی)"
+              : editing
+                ? "ویرایش فاکتور"
+                : "ثبت فاکتور جدید"}
           </h2>
           <button
             type="button"
@@ -78,7 +87,13 @@ export function InvoiceFormModal({
           </button>
         </div>
 
+        {readOnly && readOnlyHeader}
+
         <form action={formAction} className="space-y-3">
+          <fieldset
+            disabled={readOnly}
+            className="space-y-3 disabled:opacity-90"
+          >
           {editing && <input type="hidden" name="id" value={editing.id} />}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -138,6 +153,7 @@ export function InvoiceFormModal({
               <label className="text-xs font-medium">تاریخ صدور</label>
               <JalaliDatePicker
                 name="issuedAt"
+                disabled={readOnly}
                 defaultValue={editing?.issuedAtJalali ?? ""}
               />
             </div>
@@ -145,6 +161,7 @@ export function InvoiceFormModal({
               <label className="text-xs font-medium">تاریخ دریافت</label>
               <JalaliDatePicker
                 name="receivedAt"
+                disabled={readOnly}
                 defaultValue={editing?.receivedAtJalali ?? todayJalali}
               />
             </div>
@@ -168,14 +185,14 @@ export function InvoiceFormModal({
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium">پروژه مرتبط</label>
-              <Select name="projectId" defaultValue={editing?.projectId ?? ""}>
-                <option value="">بدون پروژه</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
+              <SearchableSelect
+                name="projectId"
+                options={projects}
+                disabled={readOnly}
+                defaultValue={editing?.projectId ?? ""}
+                emptyLabel="بدون پروژه"
+                placeholder="جست‌وجو و انتخاب پروژه..."
+              />
             </div>
           </div>
 
@@ -184,6 +201,7 @@ export function InvoiceFormModal({
               <label className="text-xs font-medium">تاریخ تحویل به بازرگانی</label>
               <JalaliDatePicker
                 name="handedToCommerceAt"
+                disabled={readOnly}
                 defaultValue={editing?.handedToCommerceAtJalali ?? ""}
               />
             </div>
@@ -198,6 +216,7 @@ export function InvoiceFormModal({
               <label className="text-xs font-medium">تاریخ تحویل به حسابداری</label>
               <JalaliDatePicker
                 name="handedToAccountingAt"
+                disabled={readOnly}
                 defaultValue={editing?.handedToAccountingAtJalali ?? ""}
               />
             </div>
@@ -225,6 +244,7 @@ export function InvoiceFormModal({
               defaultValue={editing?.managerNotes ?? ""}
             />
           </div>
+          </fieldset>
 
           {state.error && (
             <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
@@ -234,11 +254,13 @@ export function InvoiceFormModal({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              انصراف
+              {readOnly ? "بستن" : "انصراف"}
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "در حال ذخیره..." : "ذخیره فاکتور"}
-            </Button>
+            {!readOnly && (
+              <Button type="submit" disabled={pending}>
+                {pending ? "در حال ذخیره..." : "ذخیره فاکتور"}
+              </Button>
+            )}
           </div>
         </form>
       </div>

@@ -16,7 +16,7 @@ export interface AttachmentRow {
 }
 
 interface FileAttachmentsCardProps {
-  entityType: "PROJECT" | "TASK" | "EQUIPMENT" | "INVOICE";
+  entityType: "PROJECT" | "TASK" | "SCHEDULE_EVENT" | "EQUIPMENT" | "INVOICE";
   entityId: string;
   attachments: AttachmentRow[];
 }

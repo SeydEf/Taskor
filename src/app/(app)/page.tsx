@@ -233,12 +233,12 @@ export default async function DashboardPage() {
                     </div>
                     <div className="shrink-0 flex flex-col items-end gap-1">
                       <Badge className={st.className}>{st.label}</Badge>
-                      <span className="inline-flex items-center gap-1 text-slate-400">
-                        <Clock className="h-3 w-3" />
-                        {ev.startAt && ev.endAt
-                          ? `${formatTehranTime(ev.startAt)}-${formatTehranTime(ev.endAt)}`
-                          : "بدون ساعت"}
-                      </span>
+                      {ev.startAt && ev.endAt && (
+                        <span className="inline-flex items-center gap-1 text-slate-400">
+                          <Clock className="h-3 w-3" />
+                          {`${formatTehranTime(ev.startAt)}-${formatTehranTime(ev.endAt)}`}
+                        </span>
+                      )}
                     </div>
                   </li>
                 );

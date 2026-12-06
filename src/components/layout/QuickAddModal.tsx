@@ -4,12 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { ScheduleEventFormBody } from "@/components/shared/ScheduleEventModal";
-import { TaskFormBody, type LookupOption } from "@/components/shared/TaskFormModal";
+import {
+  TaskFormBody,
+  type LookupOption,
+  type TaskStatusOption,
+} from "@/components/shared/TaskFormModal";
 
 export interface GlobalLookupOptions {
   projects: LookupOption[];
   employees: LookupOption[];
   teams: LookupOption[];
+  tasks?: LookupOption[];
+  statuses?: TaskStatusOption[];
   todayJalali: string;
 }
 

@@ -28,6 +28,7 @@ export default async function ReportsPage({
       tab={tab}
       dateFrom={reports.dateFrom}
       dateTo={reports.dateTo}
+      hasCustomDateRange={Boolean(params.dateFrom || params.dateTo)}
       employeeReports={reports.employeeReports}
       projectReports={reports.projectReports}
       equipmentInRange={reports.equipmentInRange.map((eq) => ({

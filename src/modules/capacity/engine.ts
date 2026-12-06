@@ -37,7 +37,7 @@ export interface DayCapacitySummary {
     title: string;
     startMin: number | null;
     endMin: number | null;
-    timeLabel: string;
+    timeLabel: string | null;
     hasConflict: boolean;
   }[];
   hasConflict: boolean;
@@ -163,7 +163,7 @@ export function computeEmployeeDayCapacity(
         title: ev.title,
         startMin: null,
         endMin: null,
-        timeLabel: "بدون ساعت",
+        timeLabel: null,
         hasConflict: false,
       };
     }

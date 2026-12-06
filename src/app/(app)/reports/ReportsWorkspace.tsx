@@ -21,9 +21,10 @@ import {
   PROJECT_STATUS_LABELS,
 } from "@/lib/labels";
 import { formatToman, toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { ExportToolbar } from "@/components/shared/ExportToolbar";
-import { Badge, Button, Card } from "@/components/ui/primitives";
+import { Badge, Card } from "@/components/ui/primitives";
 
 type ReportTab = "employees" | "projects" | "equipment" | "invoices";
 
@@ -31,6 +32,7 @@ interface ReportsWorkspaceProps {
   tab: ReportTab;
   dateFrom: string;
   dateTo: string;
+  hasCustomDateRange?: boolean;
   employeeReports: {
     id: string;
     name: string;
@@ -85,6 +87,7 @@ export function ReportsWorkspace({
   tab,
   dateFrom,
   dateTo,
+  hasCustomDateRange = false,
   employeeReports,
   projectReports,
   equipmentInRange,
@@ -93,6 +96,11 @@ export function ReportsWorkspace({
   invoicesInRange,
   invoiceSummary,
 }: ReportsWorkspaceProps) {
+  const liveFilters = useLiveFilters({
+    basePath: "/reports",
+    initialFilters: { dateFrom, dateTo },
+    fixedParams: { tab },
+  });
   function buildTabHref(nextTab: ReportTab) {
     const params = new URLSearchParams({
       tab: nextTab,
@@ -139,32 +147,37 @@ export function ReportsWorkspace({
 
       {/* Jalali Date Range Filter */}
       <Card className="no-print p-3">
-        <form
-          method="GET"
-          action="/reports"
-          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-        >
-          <input type="hidden" name="tab" value={tab} />
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-500 shrink-0">از تاریخ:</span>
-            <JalaliDatePicker
-              name="dateFrom"
-              defaultValue={dateFrom}
-              className="w-44"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 shrink-0">از تاریخ:</span>
+              <JalaliDatePicker
+                name="dateFrom"
+                value={liveFilters.values.dateFrom}
+                onChange={(v) => liveFilters.setImmediate("dateFrom", v)}
+                className="w-44"
+              />
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 shrink-0">تا تاریخ:</span>
+              <JalaliDatePicker
+                name="dateTo"
+                value={liveFilters.values.dateTo}
+                onChange={(v) => liveFilters.setImmediate("dateTo", v)}
+                className="w-44"
+              />
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-500 shrink-0">تا تاریخ:</span>
-            <JalaliDatePicker
-              name="dateTo"
-              defaultValue={dateTo}
-              className="w-44"
-            />
-          </div>
-          <Button type="submit" variant="secondary" size="sm">
-            به‌روزرسانی گزارش
-          </Button>
-        </form>
+          {hasCustomDateRange && (
+            <button
+              type="button"
+              onClick={liveFilters.clearFilters}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+            >
+              پاک‌کردن فیلترها
+            </button>
+          )}
+        </div>
       </Card>
 
       {/* Tabs */}

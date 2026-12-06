@@ -13,7 +13,7 @@ export default async function AppLayout({
   const now = new Date();
   const todayLabel = formatJalaliWeekday(now);
 
-  const [projects, employees, teams] = await Promise.all([
+  const [projects, employees, teams, tasks, taskStatuses] = await Promise.all([
     db.project.findMany({
       where: { archivedAt: null, status: { not: "ARCHIVED" } },
       orderBy: { createdAt: "desc" },
@@ -29,6 +29,16 @@ export default async function AppLayout({
       where: { archivedAt: null },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
+    }),
+    db.task.findMany({
+      where: { archivedAt: null },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true },
+      take: 100,
+    }),
+    db.taskStatus.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, color: true },
     }),
   ]);
 
@@ -48,6 +58,8 @@ export default async function AppLayout({
           label: `${e.firstName} ${e.lastName}`,
         })),
         teams: teams.map((t) => ({ id: t.id, label: t.name })),
+        tasks: tasks.map((t) => ({ id: t.id, label: t.title })),
+        statuses: taskStatuses,
       }}
     >
       {children}

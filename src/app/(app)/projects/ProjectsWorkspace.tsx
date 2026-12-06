@@ -6,6 +6,7 @@ import { Edit2, Eye, Plus, Search, Trash2 } from "lucide-react";
 import type { Priority, ProjectStatus } from "@prisma/client";
 import { PRIORITY_LABELS, PROJECT_STATUS_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import { archiveProjectAction } from "@/modules/projects/actions";
 import {
   Badge,
@@ -56,6 +57,16 @@ export function ProjectsWorkspace({
     editing?: EditableProject;
   }>({ open: false });
 
+  const liveFilters = useLiveFilters({
+    basePath: "/projects",
+    initialFilters: {
+      q: search,
+      status: statusFilter,
+      priority: priorityFilter,
+    },
+    defaults: { status: "ALL", priority: "ALL" },
+  });
+
   function buildPageHref(nextPage: number) {
     const params = new URLSearchParams();
     if (search) params.set("q", search);
@@ -88,22 +99,31 @@ export function ProjectsWorkspace({
       {/* Filters */}
       <Card className="p-3">
         <form
-          method="GET"
-          action="/projects"
+          onSubmit={(e) => {
+            e.preventDefault();
+            liveFilters.applyNow();
+          }}
           className="flex flex-col md:flex-row gap-2"
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
             <Input
               name="q"
-              defaultValue={search}
+              value={liveFilters.values.q}
+              onChange={(e) => liveFilters.setDebounced("q", e.target.value)}
               placeholder="جست‌وجو بر اساس کد، نام پروژه، کارفرما یا نوع..."
               className="ps-9"
             />
           </div>
           <Select
             name="status"
-            defaultValue={statusFilter}
+            value={liveFilters.values.status}
+            onChange={(e) =>
+              liveFilters.setImmediate(
+                "status",
+                e.target.value as ProjectStatus | "ALL"
+              )
+            }
             className="md:w-44"
           >
             <option value="ALL">همه وضعیت‌ها</option>
@@ -115,7 +135,13 @@ export function ProjectsWorkspace({
           </Select>
           <Select
             name="priority"
-            defaultValue={priorityFilter}
+            value={liveFilters.values.priority}
+            onChange={(e) =>
+              liveFilters.setImmediate(
+                "priority",
+                e.target.value as Priority | "ALL"
+              )
+            }
             className="md:w-40"
           >
             <option value="ALL">همه اولویت‌ها</option>
@@ -125,10 +151,18 @@ export function ProjectsWorkspace({
               </option>
             ))}
           </Select>
-          <Button type="submit" variant="secondary">
-            فیلتر
-          </Button>
         </form>
+        {liveFilters.hasActiveFilters && (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={liveFilters.clearFilters}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+            >
+              پاک‌کردن فیلترها
+            </button>
+          </div>
+        )}
       </Card>
 
       {items.length === 0 ? (

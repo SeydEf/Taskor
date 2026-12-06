@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { ArrowLeftRight, X } from "lucide-react";
 import type { Priority } from "@prisma/client";
 import { PRIORITY_LABELS, TASK_COLOR_PRESETS } from "@/lib/labels";
 import type { ActionState } from "@/modules/auth/actions";
 import { createTaskAction, updateTaskAction } from "@/modules/tasks/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
+import { ConvertEntityModal } from "@/components/shared/ConvertEntityModal";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface LookupOption {
   id: string;
@@ -42,7 +44,9 @@ interface TaskFormBodyProps {
   teams: LookupOption[];
   statuses?: TaskStatusOption[];
   editing?: EditableTaskData;
+  readOnly?: boolean;
   quickMode?: boolean;
+  redirectAfterConvert?: boolean;
   onSuccess?: (createdTaskId?: string) => void;
   onCancel?: () => void;
 }
@@ -55,7 +59,9 @@ export function TaskFormBody({
   teams,
   statuses,
   editing,
+  readOnly = false,
   quickMode = false,
+  redirectAfterConvert = false,
   onSuccess,
   onCancel,
 }: TaskFormBodyProps) {
@@ -68,6 +74,7 @@ export function TaskFormBody({
     editing?.color ?? ""
   );
   const [showMore, setShowMore] = useState(!quickMode || Boolean(editing));
+  const [convertOpen, setConvertOpen] = useState(false);
 
   useEffect(() => {
     if (state.success) {
@@ -82,7 +89,9 @@ export function TaskFormBody({
   }
 
   return (
+    <>
     <form action={formAction} className="space-y-3">
+      <fieldset disabled={readOnly} className="space-y-3 disabled:opacity-90">
       {editing && <input type="hidden" name="id" value={editing.id} />}
       <input type="hidden" name="color" value={selectedColor} />
       {selectedAssignees.map((id) => (
@@ -107,18 +116,18 @@ export function TaskFormBody({
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
             پروژه *
           </label>
-          <Select
+          <SearchableSelect
             name="projectId"
             required
+            disabled={readOnly || projects.length === 0}
+            options={projects}
             defaultValue={editing?.projectId ?? projects[0]?.id ?? ""}
-          >
-            {projects.length === 0 && <option value="">ابتدا پروژه ثبت کنید</option>}
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
+            placeholder={
+              projects.length === 0
+                ? "ابتدا پروژه ثبت کنید"
+                : "جست‌وجو و انتخاب پروژه..."
+            }
+          />
         </div>
 
         <div className="space-y-1">
@@ -127,6 +136,7 @@ export function TaskFormBody({
           </label>
           <JalaliDatePicker
             name="deadline"
+            disabled={readOnly}
             defaultValue={editing?.deadlineJalali ?? ""}
           />
         </div>
@@ -226,6 +236,7 @@ export function TaskFormBody({
               </label>
               <JalaliDatePicker
                 name="startDate"
+                disabled={readOnly}
                 defaultValue={editing?.startDateJalali ?? ""}
               />
             </div>
@@ -280,6 +291,7 @@ export function TaskFormBody({
           </div>
         </div>
       )}
+      </fieldset>
 
       {state.error && (
         <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
@@ -288,7 +300,18 @@ export function TaskFormBody({
       )}
 
       <div className="flex items-center justify-between gap-2 pt-2">
-        {quickMode ? (
+        {editing && !readOnly ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setConvertOpen(true)}
+            className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" />
+            <span>تبدیل به برنامه اجرایی</span>
+          </Button>
+        ) : quickMode && !readOnly ? (
           <Link
             href="/tasks"
             onClick={onCancel}
@@ -302,23 +325,52 @@ export function TaskFormBody({
         <div className="flex gap-2">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel}>
-              انصراف
+              {readOnly ? "بستن" : "انصراف"}
             </Button>
           )}
-          <Button type="submit" disabled={pending || projects.length === 0}>
-            {pending ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "ثبت تسک"}
-          </Button>
+          {!readOnly && (
+            <Button type="submit" disabled={pending || projects.length === 0}>
+              {pending ? "در حال ذخیره..." : editing ? "ذخیره تغییرات" : "ثبت تسک"}
+            </Button>
+          )}
         </div>
       </div>
     </form>
+
+    {editing && !readOnly && (
+      <ConvertEntityModal
+        open={convertOpen}
+        onClose={() => setConvertOpen(false)}
+        source={{
+          kind: "TASK",
+          id: editing.id,
+          title: editing.title,
+          projectId: editing.projectId,
+          priority: editing.priority,
+          color: editing.color,
+          startDateJalali: editing.startDateJalali,
+          deadlineJalali: editing.deadlineJalali,
+        }}
+        projects={projects}
+        statuses={statuses}
+        redirectOnSuccess={redirectAfterConvert}
+        onSuccess={() => onSuccess?.()}
+      />
+    )}
+    </>
   );
 }
 
 export function TaskFormModal({
   open,
   onClose,
+  readOnlyHeader,
   ...props
-}: TaskFormBodyProps & { open: boolean; onClose: () => void }) {
+}: TaskFormBodyProps & {
+  open: boolean;
+  onClose: () => void;
+  readOnlyHeader?: ReactNode;
+}) {
   if (!open) return null;
 
   return (
@@ -327,7 +379,11 @@ export function TaskFormModal({
       <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {props.editing ? "ویرایش تسک" : "ثبت تسک جدید"}
+            {props.readOnly
+              ? "نسخه قبلی تسک (فقط خواندنی)"
+              : props.editing
+                ? "ویرایش تسک"
+                : "ثبت تسک جدید"}
           </h2>
           <button
             type="button"
@@ -338,6 +394,7 @@ export function TaskFormModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {props.readOnly && readOnlyHeader}
         <TaskFormBody {...props} onSuccess={() => onClose()} onCancel={onClose} />
       </div>
     </div>

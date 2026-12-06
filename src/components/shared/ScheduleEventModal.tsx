@@ -1,9 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { AlertTriangle, Trash2, X } from "lucide-react";
-import type { ScheduleStatus } from "@prisma/client";
-import { SCHEDULE_STATUS_LABELS } from "@/lib/labels";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeftRight, Trash2, X } from "lucide-react";
+import type { Priority, ScheduleStatus } from "@prisma/client";
+import {
+  PRIORITY_LABELS,
+  SCHEDULE_STATUS_LABELS,
+  TASK_COLOR_PRESETS,
+} from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
 import {
   archiveScheduleEventAction,
@@ -12,15 +16,16 @@ import {
 } from "@/modules/schedule/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ConvertEntityModal } from "@/components/shared/ConvertEntityModal";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
-import type { LookupOption } from "./TaskFormModal";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import type { LookupOption, TaskStatusOption } from "./TaskFormModal";
 
 export interface EditableScheduleEvent {
   id?: string;
   title: string;
   description: string | null;
   projectId: string | null;
-  taskId: string | null;
   teamId: string | null;
   location: string | null;
   eventDateJalali: string;
@@ -28,6 +33,8 @@ export interface EditableScheduleEvent {
   startTime: string;
   endTime: string;
   status: ScheduleStatus;
+  priority?: Priority;
+  color?: string | null;
   assigneeIds: string[];
 }
 
@@ -35,9 +42,11 @@ interface ScheduleEventFormBodyProps {
   projects: LookupOption[];
   employees: LookupOption[];
   teams: LookupOption[];
-  tasks?: LookupOption[];
+  statuses?: TaskStatusOption[];
   initial?: Partial<EditableScheduleEvent>;
+  readOnly?: boolean;
   defaultDateJalali: string;
+  redirectAfterConvert?: boolean;
   onSuccess?: () => void;
   onCancel?: () => void;
 }
@@ -65,9 +74,11 @@ export function ScheduleEventFormBody({
   projects,
   employees,
   teams,
-  tasks = [],
+  statuses = [],
   initial,
+  readOnly = false,
   defaultDateJalali,
+  redirectAfterConvert = false,
   onSuccess,
   onCancel,
 }: ScheduleEventFormBodyProps) {
@@ -81,18 +92,25 @@ export function ScheduleEventFormBody({
   const [eventDate, setEventDate] = useState<string>(
     initial?.eventDateJalali || defaultDateJalali
   );
-  const [hasTime, setHasTime] = useState<boolean>(initial?.hasTime ?? true);
+  const [hasTime, setHasTime] = useState<boolean>(initial?.hasTime ?? false);
   const [startTime, setStartTime] = useState<string>(
     initial?.startTime || "09:00"
   );
   const [endTime, setEndTime] = useState<string>(initial?.endTime || "11:00");
+  const [selectedPriority, setSelectedPriority] = useState<Priority>(
+    initial?.priority ?? "MEDIUM"
+  );
+  const [selectedColor, setSelectedColor] = useState<string>(
+    initial?.color ?? ""
+  );
   const [confirmOverride, setConfirmOverride] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
   const [capacityPreview, setCapacityPreview] = useState<
     CapacityPreviewItem[]
   >([]);
 
   useEffect(() => {
-    if (!eventDate || selectedAssignees.length === 0) {
+    if (readOnly || !eventDate || selectedAssignees.length === 0) {
       setCapacityPreview([]);
       return;
     }
@@ -125,7 +143,7 @@ export function ScheduleEventFormBody({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [eventDate, hasTime, startTime, endTime, selectedAssignees, initial?.id]);
+  }, [eventDate, hasTime, startTime, endTime, selectedAssignees, initial?.id, readOnly]);
 
   useEffect(() => {
     if (state.success) {
@@ -141,9 +159,12 @@ export function ScheduleEventFormBody({
   }
 
   return (
+    <>
     <form action={formAction} className="space-y-3">
+      <fieldset disabled={readOnly} className="space-y-3 disabled:opacity-90">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="hasTime" value={String(hasTime)} />
+      <input type="hidden" name="color" value={selectedColor} />
       <input
         type="hidden"
         name="confirmConflictOverride"
@@ -174,6 +195,7 @@ export function ScheduleEventFormBody({
           <JalaliDatePicker
             name="eventDate"
             required
+            disabled={readOnly}
             value={eventDate}
             onChange={(v) => {
               setEventDate(v);
@@ -314,14 +336,14 @@ export function ScheduleEventFormBody({
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
             پروژه مرتبط
           </label>
-          <Select name="projectId" defaultValue={initial?.projectId ?? ""}>
-            <option value="">بدون پروژه</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
+          <SearchableSelect
+            name="projectId"
+            options={projects}
+            disabled={readOnly}
+            defaultValue={initial?.projectId ?? ""}
+            emptyLabel="بدون پروژه"
+            placeholder="جست‌وجو و انتخاب پروژه..."
+          />
         </div>
 
         <div className="space-y-1">
@@ -339,34 +361,62 @@ export function ScheduleEventFormBody({
         </div>
       </div>
 
-      {tasks.length > 0 && (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            تسک مرتبط
+            اولویت
           </label>
-          <Select name="taskId" defaultValue={initial?.taskId ?? ""}>
-            <option value="">برنامه مستقل (بدون اتصال به تسک)</option>
-            {tasks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+          <Select
+            name="priority"
+            value={selectedPriority}
+            onChange={(e) => setSelectedPriority(e.target.value as Priority)}
+          >
+            {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
               </option>
             ))}
           </Select>
         </div>
-      )}
-      {tasks.length === 0 && initial?.taskId && (
-        <input type="hidden" name="taskId" value={initial.taskId} />
-      )}
+
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            محل اجرا
+          </label>
+          <Input
+            name="location"
+            defaultValue={initial?.location ?? ""}
+            placeholder="آدرس محل پروژه یا ماموریت"
+          />
+        </div>
+      </div>
 
       <div className="space-y-1">
         <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-          محل اجرا
+          رنگ کارت
         </label>
-        <Input
-          name="location"
-          defaultValue={initial?.location ?? ""}
-          placeholder="آدرس محل پروژه یا ماموریت"
-        />
+        <div className="flex flex-wrap gap-1.5">
+          {TASK_COLOR_PRESETS.map((c) => (
+            <button
+              key={c.value || "none"}
+              type="button"
+              onClick={() => setSelectedColor(c.value)}
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
+                selectedColor === c.value
+                  ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                  : "border-slate-200 dark:border-slate-700"
+              }`}
+            >
+              {c.value && (
+                <span
+                  className="h-3 w-3 rounded-full"
+                  style={{ backgroundColor: c.value }}
+                />
+              )}
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-1">
@@ -375,6 +425,7 @@ export function ScheduleEventFormBody({
         </label>
         <Textarea name="description" defaultValue={initial?.description ?? ""} />
       </div>
+      </fieldset>
 
       {state.requiresOverride && state.conflicts && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
@@ -411,50 +462,91 @@ export function ScheduleEventFormBody({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 pt-2">
-        <div>
-          {initial?.id && (
-            <ConfirmDialog
-              triggerLabel="حذف برنامه"
-              triggerIcon={<Trash2 className="h-3.5 w-3.5" />}
-              triggerVariant="ghost"
-              triggerClassName="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
-              title="حذف برنامه"
-              description={`آیا از حذف برنامه «${initial.title ?? ""}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
-              confirmLabel="حذف شود"
-              onConfirm={async () => {
-                await archiveScheduleEventAction(initial.id!);
-                onSuccess?.();
-              }}
-            />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div className="flex flex-wrap items-center gap-1">
+          {initial?.id && !readOnly && (
+            <>
+              <ConfirmDialog
+                triggerLabel="حذف برنامه"
+                triggerIcon={<Trash2 className="h-3.5 w-3.5" />}
+                triggerVariant="ghost"
+                triggerClassName="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                title="حذف برنامه"
+                description={`آیا از حذف برنامه «${initial.title ?? ""}» مطمئن هستید؟ (به سطل زباله منتقل می‌شود)`}
+                confirmLabel="حذف شود"
+                onConfirm={async () => {
+                  await archiveScheduleEventAction(initial.id!);
+                  onSuccess?.();
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConvertOpen(true)}
+                className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                <span>تبدیل به تسک</span>
+              </Button>
+            </>
           )}
         </div>
         <div className="flex gap-2">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel}>
-              انصراف
+              {readOnly ? "بستن" : "انصراف"}
             </Button>
           )}
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? "در حال ذخیره..."
-              : confirmOverride
-                ? "ثبت با وجود تداخل"
-                : initial?.id
-                  ? "ذخیره تغییرات"
-                  : "ثبت برنامه"}
-          </Button>
+          {!readOnly && (
+            <Button type="submit" disabled={pending}>
+              {pending
+                ? "در حال ذخیره..."
+                : confirmOverride
+                  ? "ثبت با وجود تداخل"
+                  : initial?.id
+                    ? "ذخیره تغییرات"
+                    : "ثبت برنامه"}
+            </Button>
+          )}
         </div>
       </div>
     </form>
+
+    {initial?.id && !readOnly && (
+      <ConvertEntityModal
+        open={convertOpen}
+        onClose={() => setConvertOpen(false)}
+        source={{
+          kind: "SCHEDULE_EVENT",
+          id: initial.id,
+          title: initial.title ?? "",
+          projectId: initial.projectId ?? null,
+          priority: selectedPriority,
+          color: selectedColor || null,
+          eventDateJalali: eventDate,
+          status: initial.status ?? "PLANNED",
+        }}
+        projects={projects}
+        statuses={statuses}
+        redirectOnSuccess={redirectAfterConvert}
+        onSuccess={() => onSuccess?.()}
+      />
+    )}
+    </>
   );
 }
 
 export function ScheduleEventModal({
   open,
   onClose,
+  readOnlyHeader,
   ...props
-}: ScheduleEventFormBodyProps & { open: boolean; onClose: () => void }) {
+}: ScheduleEventFormBodyProps & {
+  open: boolean;
+  onClose: () => void;
+  readOnlyHeader?: ReactNode;
+}) {
   if (!open) return null;
 
   return (
@@ -463,7 +555,11 @@ export function ScheduleEventModal({
       <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {props.initial?.id ? "ویرایش برنامه اجرایی" : "ثبت برنامه اجرایی جدید"}
+            {props.readOnly
+              ? "نسخه قبلی برنامه اجرایی (فقط خواندنی)"
+              : props.initial?.id
+                ? "ویرایش برنامه اجرایی"
+                : "ثبت برنامه اجرایی جدید"}
           </h2>
           <button
             type="button"
@@ -474,6 +570,7 @@ export function ScheduleEventModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {props.readOnly && readOnlyHeader}
         <ScheduleEventFormBody
           {...props}
           onSuccess={() => onClose()}

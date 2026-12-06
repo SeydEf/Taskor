@@ -18,6 +18,7 @@ import {
   minutesToTimeString,
 } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
+import { useLiveFilters } from "@/lib/use-live-filters";
 import type { ActionState } from "@/modules/auth/actions";
 import {
   archiveEmployeeAction,
@@ -121,6 +122,13 @@ export function TeamWorkspace({
     saveTeamAction,
     INITIAL_STATE
   );
+
+  const liveFilters = useLiveFilters({
+    basePath: "/team",
+    initialFilters: { q: search, active: activeFilter },
+    fixedParams: { tab: "employees" },
+    defaults: { active: "all" },
+  });
 
   useEffect(() => {
     if (empState.success) {
@@ -228,33 +236,51 @@ export function TeamWorkspace({
           {/* Search & Filters */}
           <Card className="p-3">
             <form
-              method="GET"
-              action="/team"
+              onSubmit={(e) => {
+                e.preventDefault();
+                liveFilters.applyNow();
+              }}
               className="flex flex-col sm:flex-row gap-2"
             >
-              <input type="hidden" name="tab" value="employees" />
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-slate-400" />
                 <Input
                   name="q"
-                  defaultValue={search}
+                  value={liveFilters.values.q}
+                  onChange={(e) =>
+                    liveFilters.setDebounced("q", e.target.value)
+                  }
                   placeholder="جست‌وجو بر اساس نام، شماره تماس یا سمت..."
                   className="ps-9"
                 />
               </div>
               <Select
                 name="active"
-                defaultValue={activeFilter}
+                value={liveFilters.values.active}
+                onChange={(e) =>
+                  liveFilters.setImmediate(
+                    "active",
+                    e.target.value as "all" | "active" | "inactive"
+                  )
+                }
                 className="sm:w-44"
               >
                 <option value="all">همه وضعیت‌ها</option>
                 <option value="active">فقط فعال</option>
                 <option value="inactive">فقط غیرفعال</option>
               </Select>
-              <Button type="submit" variant="secondary">
-                فیلتر
-              </Button>
             </form>
+            {liveFilters.hasActiveFilters && (
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={liveFilters.clearFilters}
+                  className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+                >
+                  پاک‌کردن فیلترها
+                </button>
+              </div>
+            )}
           </Card>
 
           {employees.length === 0 ? (

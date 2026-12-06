@@ -28,7 +28,7 @@ export default async function CalendarPage({
     projectId: params.projectId || "",
   };
 
-  const [calendar, projects, employees, teams] = await Promise.all([
+  const [calendar, projects, employees, teams, statuses] = await Promise.all([
     getCalendarData(view, params.date, {
       employeeId: filters.employeeId || undefined,
       teamId: filters.teamId || undefined,
@@ -49,6 +49,7 @@ export default async function CalendarPage({
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    db.taskStatus.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
   return (
@@ -67,7 +68,6 @@ export default async function CalendarPage({
           title: ev.title,
           description: ev.description,
           projectId: ev.projectId,
-          taskId: ev.taskId,
           teamId: ev.teamId,
           location: ev.location,
           eventDateJalali: formatJalaliAscii(ev.eventDate),
@@ -81,8 +81,10 @@ export default async function CalendarPage({
           timeLabel:
             ev.startAt && ev.endAt
               ? `${formatTehranTime(ev.startAt)}-${formatTehranTime(ev.endAt)}`
-              : "بدون ساعت",
+              : null,
           status: ev.status,
+          priority: ev.priority,
+          color: ev.color,
           projectLabel: ev.project
             ? `${ev.project.name} (${ev.project.code})`
             : null,
@@ -101,6 +103,11 @@ export default async function CalendarPage({
         label: `${e.firstName} ${e.lastName}`,
       }))}
       teams={teams.map((t) => ({ id: t.id, label: t.name }))}
+      statuses={statuses.map((s) => ({
+        id: s.id,
+        name: s.name,
+        color: s.color,
+      }))}
       filters={filters}
     />
   );

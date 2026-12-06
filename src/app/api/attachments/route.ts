@@ -11,7 +11,7 @@ import { logActivity } from "@/modules/activity/service";
 import { getSession } from "@/modules/auth/session";
 
 const uploadMetaSchema = z.object({
-  entityType: z.enum(["PROJECT", "TASK", "EQUIPMENT", "INVOICE"]),
+  entityType: z.enum(["PROJECT", "TASK", "SCHEDULE_EVENT", "EQUIPMENT", "INVOICE"]),
   entityId: z.string().uuid(),
 });
 
@@ -30,6 +30,13 @@ async function entityExists(
     case "TASK":
       return Boolean(
         await db.task.findFirst({
+          where: { id: entityId, archivedAt: null },
+          select: { id: true },
+        })
+      );
+    case "SCHEDULE_EVENT":
+      return Boolean(
+        await db.scheduleEvent.findFirst({
           where: { id: entityId, archivedAt: null },
           select: { id: true },
         })
