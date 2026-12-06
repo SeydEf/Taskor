@@ -163,12 +163,14 @@ describe("export generators (CSV, Excel, RTL PDF)", () => {
   });
 
   it("shapes Persian RTL text and generates a valid PDF buffer", async () => {
-    const shaped = shapePersianForPdf("تجهیز دوربین EQ-101");
-    expect(shaped.length).toBeGreaterThan(5);
+    const shaped = shapePersianForPdf("تجهیز دوربین (EQ-101)");
+    expect(shaped).toContain("تجهیز دوربین");
+    expect(shaped).toContain("101-QE");
+    expect(shaped).toContain(")101-QE(");
 
     const pdfBuf = await buildPdfBuffer(
       "گزارش آزمایشی",
-      "تاریخ: ۱۴۰۵/۰۹/۱۳",
+      "تاریخ: ۱۴۰۵/۰۹/۱۳ • تعداد: ۲",
       columns,
       rows
     );

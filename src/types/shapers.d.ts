@@ -12,7 +12,7 @@ declare module "bidi-js" {
     getEmbeddingLevels(
       text: string,
       direction?: "ltr" | "rtl" | "auto"
-    ): { paragraphs: { level: number }[] };
+    ): { levels: Uint8Array; paragraphs: { start: number; end: number; level: number }[] };
     getReorderedIndices(text: string, levels: unknown): number[];
   }
   export default function bidiFactory(): BidiInstance;
