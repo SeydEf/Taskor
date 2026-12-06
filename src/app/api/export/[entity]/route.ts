@@ -6,6 +6,15 @@ import {
   buildPdfBuffer,
   type ExportColumn,
 } from "@/lib/export";
+import {
+  EQUIPMENT_EXPORT_OPTIONS,
+  INVOICE_EXPORT_OPTIONS,
+  REPORT_EMPLOYEE_EXPORT_OPTIONS,
+  REPORT_EQUIPMENT_EXPORT_OPTIONS,
+  REPORT_INVOICE_EXPORT_OPTIONS,
+  REPORT_PROJECT_EXPORT_OPTIONS,
+  resolveSelectedColumns,
+} from "@/lib/export-columns";
 import { formatJalaliDate } from "@/lib/jalali";
 import {
   EQUIPMENT_STATUS_LABELS,
@@ -31,11 +40,16 @@ export async function GET(
 
   const { entity } = await params;
   const sp = request.nextUrl.searchParams;
-  const format = sp.get("format") === "xlsx"
-    ? "xlsx"
-    : sp.get("format") === "pdf"
-      ? "pdf"
-      : "csv";
+  const formatParam = sp.get("format");
+  const format =
+    formatParam === "xlsx"
+      ? "xlsx"
+      : formatParam === "pdf"
+        ? "pdf"
+        : formatParam === "print"
+          ? "print"
+          : "csv";
+  const colsParam = sp.get("cols");
   const todayStr = formatJalaliDate(new Date());
 
   if (entity === "equipment") {
@@ -49,30 +63,44 @@ export async function GET(
     });
 
     type Row = (typeof result.items)[number];
-    const columns: ExportColumn<Row>[] = [
-      { header: "کد رهگیری", width: 14, getValue: (r) => r.trackingCode },
-      { header: "نام تجهیز", width: 24, getValue: (r) => r.name },
-      { header: "دسته‌بندی", width: 15, getValue: (r) => r.category ?? "—" },
+    const allColumns: ExportColumn<Row>[] = [
+      { key: "trackingCode", header: "کد رهگیری", width: 14, getValue: (r) => r.trackingCode },
+      { key: "name", header: "نام تجهیز", width: 24, getValue: (r) => r.name },
+      { key: "category", header: "دسته‌بندی", width: 15, getValue: (r) => r.category ?? "—" },
       {
+        key: "brandModel",
         header: "برند / مدل",
         width: 18,
         getValue: (r) => [r.brand, r.model].filter(Boolean).join(" ") || "—",
       },
-      { header: "شماره سریال", width: 18, getValue: (r) => r.serialNumber ?? "—" },
-      { header: "تعداد", width: 8, isNumeric: true, getValue: (r) => r.quantity },
+      { key: "serialNumber", header: "شماره سریال", width: 18, getValue: (r) => r.serialNumber ?? "—" },
+      { key: "quantity", header: "تعداد", width: 8, isNumeric: true, getValue: (r) => r.quantity },
       {
+        key: "status",
         header: "وضعیت",
         width: 16,
         getValue: (r) => EQUIPMENT_STATUS_LABELS[r.status].label,
       },
-      { header: "محل نگهداری", width: 18, getValue: (r) => r.storageLocation ?? "—" },
+      { key: "storageLocation", header: "محل نگهداری", width: 18, getValue: (r) => r.storageLocation ?? "—" },
       {
+        key: "receivedAt",
         header: "تاریخ ورود",
         width: 14,
         getValue: (r) => formatJalaliDate(r.receivedAt),
       },
-      { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      { key: "project", header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      { key: "task", header: "تسک مرتبط", width: 20, getValue: (r) => r.task?.title ?? "—" },
+      { key: "deliveredBy", header: "تحویل‌دهنده", width: 16, getValue: (r) => r.deliveredBy ?? "—" },
+      { key: "receivedBy", header: "دریافت‌کننده", width: 16, getValue: (r) => r.receivedBy ?? "—" },
+      { key: "appearanceCondition", header: "وضعیت ظاهری", width: 20, getValue: (r) => r.appearanceCondition ?? "—" },
+      { key: "faultDescription", header: "شرح خرابی / توضیحات", width: 26, getValue: (r) => r.faultDescription ?? "—" },
     ];
+
+    const columns = resolveSelectedColumns(
+      allColumns,
+      colsParam,
+      EQUIPMENT_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+    );
 
     return respondWithExport(
       format,
@@ -100,30 +128,60 @@ export async function GET(
     });
 
     type Row = (typeof result.items)[number];
-    const columns: ExportColumn<Row>[] = [
-      { header: "شماره فاکتور", width: 14, getValue: (r) => r.invoiceNumber },
-      { header: "فروشنده", width: 22, getValue: (r) => r.vendor },
+    const allColumns: ExportColumn<Row>[] = [
+      { key: "invoiceNumber", header: "شماره فاکتور", width: 14, getValue: (r) => r.invoiceNumber },
+      { key: "vendor", header: "فروشنده", width: 22, getValue: (r) => r.vendor },
       {
+        key: "amount",
         header: "مبلغ (تومان)",
         width: 16,
         isNumeric: true,
         getValue: (r) => Number(r.amount),
       },
       {
+        key: "status",
         header: "وضعیت",
         width: 18,
         getValue: (r) => INVOICE_STATUS_LABELS[r.status].label,
       },
-      { header: "تحویل‌دهنده", width: 16, getValue: (r) => r.deliveredBy ?? "—" },
+      { key: "deliveredBy", header: "تحویل‌دهنده", width: 16, getValue: (r) => r.deliveredBy ?? "—" },
       {
+        key: "receivedAt",
         header: "تاریخ دریافت",
         width: 14,
         getValue: (r) => formatJalaliDate(r.receivedAt),
       },
-      { header: "تحویل بازرگانی", width: 16, getValue: (r) => r.commerceReceiver ?? "—" },
-      { header: "تحویل حسابداری", width: 16, getValue: (r) => r.accountingReceiver ?? "—" },
-      { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      { key: "commerceReceiver", header: "تحویل بازرگانی", width: 16, getValue: (r) => r.commerceReceiver ?? "—" },
+      { key: "accountingReceiver", header: "تحویل حسابداری", width: 16, getValue: (r) => r.accountingReceiver ?? "—" },
+      { key: "project", header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      {
+        key: "issuedAt",
+        header: "تاریخ صدور",
+        width: 14,
+        getValue: (r) => (r.issuedAt ? formatJalaliDate(r.issuedAt) : "—"),
+      },
+      { key: "category", header: "دسته‌بندی خرید", width: 16, getValue: (r) => r.category ?? "—" },
+      {
+        key: "handedToCommerceAt",
+        header: "تاریخ تحویل به بازرگانی",
+        width: 16,
+        getValue: (r) => (r.handedToCommerceAt ? formatJalaliDate(r.handedToCommerceAt) : "—"),
+      },
+      {
+        key: "handedToAccountingAt",
+        header: "تاریخ تحویل به حسابداری",
+        width: 16,
+        getValue: (r) => (r.handedToAccountingAt ? formatJalaliDate(r.handedToAccountingAt) : "—"),
+      },
+      { key: "description", header: "شرح خرید", width: 24, getValue: (r) => r.description ?? "—" },
+      { key: "managerNotes", header: "توضیحات مدیر", width: 24, getValue: (r) => r.managerNotes ?? "—" },
     ];
+
+    const columns = resolveSelectedColumns(
+      allColumns,
+      colsParam,
+      INVOICE_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+    );
 
     return respondWithExport(
       format,
@@ -144,56 +202,80 @@ export async function GET(
 
     if (tab === "projects") {
       type Row = (typeof reports.projectReports)[number];
-      const columns: ExportColumn<Row>[] = [
-        { header: "کد پروژه", width: 14, getValue: (r) => r.code },
-        { header: "نام پروژه", width: 24, getValue: (r) => r.name },
-        { header: "وضعیت", width: 16, getValue: (r) => PROJECT_STATUS_LABELS[r.status].label },
-        { header: "کل تسک‌ها", width: 10, isNumeric: true, getValue: (r) => r.totalTasks },
-        { header: "تکمیل‌شده", width: 10, isNumeric: true, getValue: (r) => r.completedTasks },
-        { header: "عقب‌افتاده", width: 10, isNumeric: true, getValue: (r) => r.overdueTasks },
-        { header: "برنامه‌ها", width: 10, isNumeric: true, getValue: (r) => r.eventsInRange },
-        { header: "تجهیزات", width: 10, isNumeric: true, getValue: (r) => r.equipmentCount },
-        { header: "فاکتورها", width: 10, isNumeric: true, getValue: (r) => r.invoiceCount },
+      const allColumns: ExportColumn<Row>[] = [
+        { key: "code", header: "کد پروژه", width: 14, getValue: (r) => r.code },
+        { key: "name", header: "نام پروژه", width: 24, getValue: (r) => r.name },
+        { key: "clientName", header: "کارفرما", width: 18, getValue: (r) => r.clientName },
+        { key: "status", header: "وضعیت", width: 16, getValue: (r) => PROJECT_STATUS_LABELS[r.status].label },
+        { key: "totalTasks", header: "کل تسک‌ها", width: 10, isNumeric: true, getValue: (r) => r.totalTasks },
+        { key: "completedTasks", header: "تکمیل‌شده", width: 10, isNumeric: true, getValue: (r) => r.completedTasks },
+        { key: "overdueTasks", header: "عقب‌افتاده", width: 10, isNumeric: true, getValue: (r) => r.overdueTasks },
+        { key: "eventsInRange", header: "برنامه‌ها", width: 10, isNumeric: true, getValue: (r) => r.eventsInRange },
+        { key: "equipmentCount", header: "تجهیزات", width: 10, isNumeric: true, getValue: (r) => r.equipmentCount },
+        { key: "invoiceCount", header: "فاکتورها", width: 10, isNumeric: true, getValue: (r) => r.invoiceCount },
       ];
+      const columns = resolveSelectedColumns(
+        allColumns,
+        colsParam,
+        REPORT_PROJECT_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+      );
       return respondWithExport(format, "report-projects", "گزارش فعالیت پروژه‌ها", rangeSubtitle, columns, reports.projectReports);
     }
 
     if (tab === "equipment") {
       type Row = (typeof reports.equipmentInRange)[number];
-      const columns: ExportColumn<Row>[] = [
-        { header: "کد رهگیری", width: 14, getValue: (r) => r.trackingCode },
-        { header: "نام تجهیز", width: 24, getValue: (r) => r.name },
-        { header: "وضعیت", width: 16, getValue: (r) => EQUIPMENT_STATUS_LABELS[r.status].label },
-        { header: "تعداد", width: 10, isNumeric: true, getValue: (r) => r.quantity },
-        { header: "تاریخ ورود", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
-        { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      const allColumns: ExportColumn<Row>[] = [
+        { key: "trackingCode", header: "کد رهگیری", width: 14, getValue: (r) => r.trackingCode },
+        { key: "name", header: "نام تجهیز", width: 24, getValue: (r) => r.name },
+        { key: "status", header: "وضعیت", width: 16, getValue: (r) => EQUIPMENT_STATUS_LABELS[r.status].label },
+        { key: "quantity", header: "تعداد", width: 10, isNumeric: true, getValue: (r) => r.quantity },
+        { key: "receivedAt", header: "تاریخ ورود", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
+        { key: "project", header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+        { key: "serialNumber", header: "شماره سریال", width: 18, getValue: (r) => r.serialNumber ?? "—" },
+        { key: "storageLocation", header: "محل نگهداری", width: 18, getValue: (r) => r.storageLocation ?? "—" },
       ];
+      const columns = resolveSelectedColumns(
+        allColumns,
+        colsParam,
+        REPORT_EQUIPMENT_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+      );
       return respondWithExport(format, "report-equipment", "گزارش تجهیزات در بازه زمانی", rangeSubtitle, columns, reports.equipmentInRange);
     }
 
     if (tab === "invoices") {
       type Row = (typeof reports.invoicesInRange)[number];
-      const columns: ExportColumn<Row>[] = [
-        { header: "شماره فاکتور", width: 14, getValue: (r) => r.invoiceNumber },
-        { header: "فروشنده", width: 22, getValue: (r) => r.vendor },
-        { header: "مبلغ (تومان)", width: 16, isNumeric: true, getValue: (r) => Number(r.amount) },
-        { header: "وضعیت", width: 18, getValue: (r) => INVOICE_STATUS_LABELS[r.status].label },
-        { header: "تاریخ دریافت", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
-        { header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+      const allColumns: ExportColumn<Row>[] = [
+        { key: "invoiceNumber", header: "شماره فاکتور", width: 14, getValue: (r) => r.invoiceNumber },
+        { key: "vendor", header: "فروشنده", width: 22, getValue: (r) => r.vendor },
+        { key: "amount", header: "مبلغ (تومان)", width: 16, isNumeric: true, getValue: (r) => Number(r.amount) },
+        { key: "status", header: "وضعیت", width: 18, getValue: (r) => INVOICE_STATUS_LABELS[r.status].label },
+        { key: "receivedAt", header: "تاریخ دریافت", width: 14, getValue: (r) => formatJalaliDate(r.receivedAt) },
+        { key: "project", header: "پروژه", width: 20, getValue: (r) => r.project?.name ?? "—" },
+        { key: "deliveredBy", header: "تحویل‌دهنده", width: 16, getValue: (r) => r.deliveredBy ?? "—" },
       ];
+      const columns = resolveSelectedColumns(
+        allColumns,
+        colsParam,
+        REPORT_INVOICE_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+      );
       return respondWithExport(format, "report-invoices", "گزارش فاکتورها در بازه زمانی", rangeSubtitle, columns, reports.invoicesInRange);
     }
 
     type Row = (typeof reports.employeeReports)[number];
-    const columns: ExportColumn<Row>[] = [
-      { header: "نام نیرو", width: 22, getValue: (r) => r.name },
-      { header: "وضعیت", width: 12, getValue: (r) => (r.isActive ? "فعال" : "غیرفعال") },
-      { header: "تسک انجام‌شده", width: 14, isNumeric: true, getValue: (r) => r.completedTasks },
-      { header: "تسک باز", width: 12, isNumeric: true, getValue: (r) => r.openTasks },
-      { header: "عقب‌افتاده", width: 12, isNumeric: true, getValue: (r) => r.overdueTasks },
-      { header: "تعداد برنامه‌ها", width: 14, isNumeric: true, getValue: (r) => r.scheduledEvents },
-      { header: "ساعات برنامه‌ریزی‌شده", width: 18, isNumeric: true, getValue: (r) => r.scheduledHours },
+    const allColumns: ExportColumn<Row>[] = [
+      { key: "name", header: "نام نیرو", width: 22, getValue: (r) => r.name },
+      { key: "isActive", header: "وضعیت", width: 12, getValue: (r) => (r.isActive ? "فعال" : "غیرفعال") },
+      { key: "completedTasks", header: "تسک انجام‌شده", width: 14, isNumeric: true, getValue: (r) => r.completedTasks },
+      { key: "openTasks", header: "تسک باز", width: 12, isNumeric: true, getValue: (r) => r.openTasks },
+      { key: "overdueTasks", header: "عقب‌افتاده", width: 12, isNumeric: true, getValue: (r) => r.overdueTasks },
+      { key: "scheduledEvents", header: "تعداد برنامه‌ها", width: 14, isNumeric: true, getValue: (r) => r.scheduledEvents },
+      { key: "scheduledHours", header: "ساعات برنامه‌ریزی‌شده", width: 18, isNumeric: true, getValue: (r) => r.scheduledHours },
     ];
+    const columns = resolveSelectedColumns(
+      allColumns,
+      colsParam,
+      REPORT_EMPLOYEE_EXPORT_OPTIONS.filter((o) => o.defaultSelected).map((o) => o.key)
+    );
     return respondWithExport(format, "report-employees", "گزارش عملکرد و مشغله نیروها", rangeSubtitle, columns, reports.employeeReports);
   }
 
@@ -201,13 +283,30 @@ export async function GET(
 }
 
 async function respondWithExport<T>(
-  format: "csv" | "xlsx" | "pdf",
+  format: "csv" | "xlsx" | "pdf" | "print",
   baseName: string,
   title: string,
   subtitle: string,
   columns: ExportColumn<T>[],
   rows: T[]
 ) {
+  if (format === "print") {
+    return NextResponse.json({
+      title,
+      subtitle,
+      headers: columns.map((c) => c.header),
+      rows: rows.map((row) =>
+        columns.map((c) => {
+          const val = c.getValue(row);
+          if (c.isNumeric && typeof val === "number") {
+            return toPersianDigits(new Intl.NumberFormat("fa-IR").format(val));
+          }
+          return toPersianDigits(String(val));
+        })
+      ),
+    });
+  }
+
   if (format === "xlsx") {
     const buffer = await buildExcelBuffer(title, columns, rows);
     return new NextResponse(new Uint8Array(buffer), {

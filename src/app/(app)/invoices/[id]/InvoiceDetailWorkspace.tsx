@@ -15,6 +15,7 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ExportOptionsModal } from "@/components/shared/ExportOptionsModal";
 import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
@@ -50,6 +51,13 @@ interface InvoiceDetailWorkspaceProps {
 
 const INITIAL_STATE: ActionState = {};
 
+const INVOICE_PRINT_OPTIONS = [
+  { key: "summary", label: "مشخصات مالی و دریافت", defaultSelected: true },
+  { key: "handover", label: "گردش بازرگانی و حسابداری", defaultSelected: true },
+  { key: "notes", label: "شرح خرید و توضیحات مدیر", defaultSelected: true },
+  { key: "attachments", label: "فایل‌های پیوست", defaultSelected: true },
+];
+
 export function InvoiceDetailWorkspace({
   invoice,
   attachments,
@@ -58,6 +66,13 @@ export function InvoiceDetailWorkspace({
   todayJalali,
 }: InvoiceDetailWorkspaceProps) {
   const [editOpen, setEditOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printSections, setPrintSections] = useState<string[]>([
+    "summary",
+    "handover",
+    "notes",
+    "attachments",
+  ]);
   const [trState, trAction, trPending] = useActionState(
     transitionInvoiceAction,
     INITIAL_STATE
@@ -85,8 +100,8 @@ export function InvoiceDetailWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => window.print()}>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setPrintOpen(true)}>
             <Printer className="h-4 w-4" />
             <span>چاپ</span>
           </Button>
@@ -108,8 +123,20 @@ export function InvoiceDetailWorkspace({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="p-5 lg:col-span-2 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <Card
+          className={`p-5 lg:col-span-2 space-y-4 ${
+            !printSections.includes("summary") &&
+            !printSections.includes("handover") &&
+            !printSections.includes("notes")
+              ? "print:hidden"
+              : ""
+          }`}
+        >
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs ${
+              !printSections.includes("summary") ? "print:hidden" : ""
+            }`}
+          >
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
               <p className="text-slate-500">مبلغ کل</p>
               <p className="mt-1 font-bold text-sm text-blue-600 dark:text-blue-400">
@@ -136,7 +163,11 @@ export function InvoiceDetailWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs ${
+              !printSections.includes("handover") ? "print:hidden" : ""
+            }`}
+          >
             <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <p className="font-bold text-slate-700 dark:text-slate-200">
                 گردش بازرگانی
@@ -162,25 +193,27 @@ export function InvoiceDetailWorkspace({
           </div>
 
           {invoice.description && (
-            <div>
+            <div className={!printSections.includes("notes") ? "print:hidden" : ""}>
               <p className="text-xs text-slate-500 mb-1">شرح خرید</p>
               <p className="text-sm whitespace-pre-line">{invoice.description}</p>
             </div>
           )}
 
           {invoice.managerNotes && (
-            <div>
+            <div className={!printSections.includes("notes") ? "print:hidden" : ""}>
               <p className="text-xs text-slate-500 mb-1">توضیحات مدیر پروژه</p>
               <p className="text-sm whitespace-pre-line">{invoice.managerNotes}</p>
             </div>
           )}
         </Card>
 
-        <FileAttachmentsCard
-          entityType="INVOICE"
-          entityId={invoice.id}
-          attachments={attachments}
-        />
+        <div className={!printSections.includes("attachments") ? "print:hidden" : ""}>
+          <FileAttachmentsCard
+            entityType="INVOICE"
+            entityId={invoice.id}
+            attachments={attachments}
+          />
+        </div>
       </div>
 
       {/* Handover & Status Transition Form */}
@@ -237,6 +270,23 @@ export function InvoiceDetailWorkspace({
         onClose={() => setEditOpen(false)}
         projects={projects}
         todayJalali={todayJalali}
+      />
+
+      <ExportOptionsModal
+        open={printOpen}
+        title="انتخاب بخش‌ها برای چاپ فاکتور"
+        confirmLabel="چاپ"
+        storageKey="print-opts:invoice-detail"
+        options={INVOICE_PRINT_OPTIONS}
+        allowReorder={false}
+        onClose={() => setPrintOpen(false)}
+        onConfirm={(selected) => {
+          setPrintSections(selected);
+          setPrintOpen(false);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => window.print())
+          );
+        }}
       />
     </div>
   );

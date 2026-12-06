@@ -45,6 +45,7 @@ import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { Badge, Button, Card, Select } from "@/components/ui/primitives";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ExportOptionsModal } from "@/components/shared/ExportOptionsModal";
 import {
   ScheduleEventModal,
   type EditableScheduleEvent,
@@ -296,6 +297,16 @@ function HourSlot({
   );
 }
 
+const DAILY_PRINT_OPTIONS = [
+  { key: "time", label: "ساعت", defaultSelected: true },
+  { key: "title", label: "عنوان برنامه", defaultSelected: true },
+  { key: "projectLocation", label: "پروژه / محل", defaultSelected: true },
+  { key: "team", label: "تیم", defaultSelected: false },
+  { key: "assignees", label: "افراد اعزامی", defaultSelected: true },
+  { key: "status", label: "وضعیت", defaultSelected: true },
+  { key: "description", label: "توضیحات", defaultSelected: false },
+];
+
 export function DailyOperationsWorkspace({
   initialView,
   currentJalali,
@@ -454,6 +465,14 @@ export function DailyOperationsWorkspace({
 
   const allEventsToday = [...timedEvents, ...untimedEvents];
   const hasAnyConflictToday = allEventsToday.some((e) => e.hasConflict);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printCols, setPrintCols] = useState<string[]>([
+    "time",
+    "title",
+    "projectLocation",
+    "assignees",
+    "status",
+  ]);
 
   // Events before 07:00 or after 21:00 get placed cleanly in the closest edge slot (07 or 21)
   function eventsForHour(hour: number) {
@@ -539,7 +558,7 @@ export function DailyOperationsWorkspace({
           <Button
             type="button"
             variant="outline"
-            onClick={() => window.print()}
+            onClick={() => setPrintOpen(true)}
           >
             <Printer className="h-4 w-4" />
             <span>چاپ برنامه</span>
@@ -663,31 +682,53 @@ export function DailyOperationsWorkspace({
         <table className="w-full text-xs border-collapse border border-slate-300">
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-300 p-2 text-right">ساعت</th>
-              <th className="border border-slate-300 p-2 text-right">عنوان برنامه</th>
-              <th className="border border-slate-300 p-2 text-right">پروژه / محل</th>
-              <th className="border border-slate-300 p-2 text-right">افراد اعزامی</th>
-              <th className="border border-slate-300 p-2 text-right">وضعیت</th>
+              {printCols.map((colKey) => {
+                const label =
+                  DAILY_PRINT_OPTIONS.find((o) => o.key === colKey)?.label ??
+                  colKey;
+                return (
+                  <th key={colKey} className="border border-slate-300 p-2 text-right">
+                    {label}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {allEventsToday.map((ev) => (
               <tr key={ev.id}>
-                <td className="border border-slate-300 p-2">
-                  {ev.hasTime
-                    ? `${toPersianDigits(ev.startTime)} - ${toPersianDigits(ev.endTime)}`
-                    : "—"}
-                </td>
-                <td className="border border-slate-300 p-2 font-medium">{ev.title}</td>
-                <td className="border border-slate-300 p-2">
-                  {[ev.projectLabel, ev.location].filter(Boolean).join(" • ") || "—"}
-                </td>
-                <td className="border border-slate-300 p-2">
-                  {ev.assigneeNames.join("، ") || "—"}
-                </td>
-                <td className="border border-slate-300 p-2">
-                  {SCHEDULE_STATUS_LABELS[ev.status].label}
-                </td>
+                {printCols.map((colKey) => {
+                  let cell = "—";
+                  if (colKey === "time") {
+                    cell = ev.hasTime
+                      ? `${toPersianDigits(ev.startTime)} - ${toPersianDigits(ev.endTime)}`
+                      : "—";
+                  } else if (colKey === "title") {
+                    cell = ev.title;
+                  } else if (colKey === "projectLocation") {
+                    cell =
+                      [ev.projectLabel, ev.location].filter(Boolean).join(" • ") ||
+                      "—";
+                  } else if (colKey === "team") {
+                    cell = ev.teamName ?? "—";
+                  } else if (colKey === "assignees") {
+                    cell = ev.assigneeNames.join("، ") || "—";
+                  } else if (colKey === "status") {
+                    cell = SCHEDULE_STATUS_LABELS[ev.status].label;
+                  } else if (colKey === "description") {
+                    cell = ev.description ?? "—";
+                  }
+                  return (
+                    <td
+                      key={colKey}
+                      className={`border border-slate-300 p-2 ${
+                        colKey === "title" ? "font-medium" : ""
+                      }`}
+                    >
+                      {cell}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
@@ -908,6 +949,22 @@ export function DailyOperationsWorkspace({
         employees={employees}
         teams={teams}
         statuses={statuses}
+      />
+
+      <ExportOptionsModal
+        open={printOpen}
+        title="انتخاب ستون‌ها برای چاپ برنامه روزانه"
+        confirmLabel="چاپ برنامه"
+        storageKey="print-opts:daily-schedule"
+        options={DAILY_PRINT_OPTIONS}
+        onClose={() => setPrintOpen(false)}
+        onConfirm={(selected) => {
+          setPrintCols(selected);
+          setPrintOpen(false);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => window.print())
+          );
+        }}
       />
     </div>
   );

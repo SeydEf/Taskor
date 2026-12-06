@@ -190,6 +190,7 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
       id: p.id,
       code: p.code,
       name: p.name,
+      clientName: p.clientName,
       status: p.status,
       totalTasks,
       completedTasks,

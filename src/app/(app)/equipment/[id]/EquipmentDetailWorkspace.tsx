@@ -15,6 +15,7 @@ import {
   type ActivityFeedItem,
 } from "@/components/shared/ActivityFeed";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ExportOptionsModal } from "@/components/shared/ExportOptionsModal";
 import { SmartBackButton } from "@/components/shared/SmartBackButton";
 import {
   FileAttachmentsCard,
@@ -64,6 +65,13 @@ interface EquipmentDetailWorkspaceProps {
 
 const INITIAL_STATE: ActionState = {};
 
+const EQUIPMENT_PRINT_OPTIONS = [
+  { key: "basic", label: "مشخصات فنی، ورود و محل نگهداری", defaultSelected: true },
+  { key: "fault", label: "شرح خرابی / توضیحات", defaultSelected: true },
+  { key: "qr", label: "کد QR و برچسب رهگیری", defaultSelected: true },
+  { key: "movements", label: "سوابق گردش و جابه‌جایی تجهیز", defaultSelected: true },
+];
+
 export function EquipmentDetailWorkspace({
   equipment,
   qrSvg,
@@ -76,6 +84,13 @@ export function EquipmentDetailWorkspace({
   todayJalali,
 }: EquipmentDetailWorkspaceProps) {
   const [modalMode, setModalMode] = useState<"edit" | "duplicate" | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printSections, setPrintSections] = useState<string[]>([
+    "basic",
+    "fault",
+    "qr",
+    "movements",
+  ]);
   const [moveState, moveAction, movePending] = useActionState(
     recordEquipmentMovementAction,
     INITIAL_STATE
@@ -109,7 +124,7 @@ export function EquipmentDetailWorkspace({
           <Button
             type="button"
             variant="outline"
-            onClick={() => window.print()}
+            onClick={() => setPrintOpen(true)}
           >
             <Printer className="h-4 w-4" />
             <span>چاپ برچسب / فرم</span>
@@ -145,7 +160,18 @@ export function EquipmentDetailWorkspace({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Specs Card */}
-        <Card className="p-5 lg:col-span-2 space-y-4">
+        <Card
+          className={`p-5 lg:col-span-2 space-y-4 ${
+            !printSections.includes("basic") && !printSections.includes("fault")
+              ? "print:hidden"
+              : ""
+          }`}
+        >
+          <div
+            className={`space-y-4 ${
+              !printSections.includes("basic") ? "print:hidden" : ""
+            }`}
+          >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
               <p className="text-slate-500">تاریخ ورود</p>
@@ -200,8 +226,9 @@ export function EquipmentDetailWorkspace({
               {equipment.appearanceCondition}
             </p>
           )}
+          </div>
 
-          <div>
+          <div className={!printSections.includes("fault") ? "print:hidden" : ""}>
             <p className="text-xs font-medium text-slate-500 mb-1">شرح خرابی / توضیحات</p>
             <p className="text-sm leading-6 text-slate-700 dark:text-slate-300 whitespace-pre-line">
               {equipment.faultDescription || "موردی ثبت نشده است."}
@@ -210,7 +237,11 @@ export function EquipmentDetailWorkspace({
         </Card>
 
         {/* QR Label Card (Printable) */}
-        <Card className="p-5 flex flex-col items-center justify-center text-center gap-3">
+        <Card
+          className={`p-5 flex flex-col items-center justify-center text-center gap-3 ${
+            !printSections.includes("qr") ? "print:hidden" : ""
+          }`}
+        >
           <div
             className="h-40 w-40 rounded-xl bg-white p-2 border border-slate-200"
             dangerouslySetInnerHTML={{ __html: qrSvg }}
@@ -305,7 +336,11 @@ export function EquipmentDetailWorkspace({
       </div>
 
       {/* EquipmentMovement Log */}
-      <Card className="p-5 space-y-3">
+      <Card
+        className={`p-5 space-y-3 ${
+          !printSections.includes("movements") ? "print:hidden" : ""
+        }`}
+      >
         <h2 className="text-base font-bold text-slate-900 dark:text-white">
           سوابق گردش و جابه‌جایی تجهیز (ثبت دائمی)
         </h2>
@@ -352,6 +387,23 @@ export function EquipmentDetailWorkspace({
         tasks={tasks}
         categories={categories}
         todayJalali={todayJalali}
+      />
+
+      <ExportOptionsModal
+        open={printOpen}
+        title="انتخاب بخش‌ها برای چاپ تجهیز"
+        confirmLabel="چاپ"
+        storageKey="print-opts:equipment-detail"
+        options={EQUIPMENT_PRINT_OPTIONS}
+        allowReorder={false}
+        onClose={() => setPrintOpen(false)}
+        onConfirm={(selected) => {
+          setPrintSections(selected);
+          setPrintOpen(false);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => window.print())
+          );
+        }}
       />
     </div>
   );

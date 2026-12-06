@@ -7,6 +7,7 @@ import bidiFactory from "bidi-js";
 const bidi = bidiFactory();
 
 export interface ExportColumn<T> {
+  key?: string;
   header: string;
   width?: number;
   isNumeric?: boolean;
