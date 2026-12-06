@@ -28,17 +28,12 @@ async function main() {
   });
 
   for (const status of DEFAULT_TASK_STATUSES) {
-    await prisma.taskStatus.upsert({
-      where: { slug: status.slug },
-      update: {
-        name: status.name,
-        color: status.color,
-        sortOrder: status.sortOrder,
-        isCompleted: status.isCompleted,
-      },
-      create: status,
-    });
-  }
+  await prisma.taskStatus.upsert({
+    where: { slug: status.slug },
+    update: {},
+    create: status,
+  });
+}
 }
 
 main()
