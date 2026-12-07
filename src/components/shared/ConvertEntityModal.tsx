@@ -16,6 +16,7 @@ import {
   type ConvertActionState,
 } from "@/modules/conversion/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
+import { AssigneeCapacityPicker } from "@/components/shared/AssigneeCapacityPicker";
 import { Button, Input, Select } from "@/components/ui/primitives";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { LookupOption, TaskStatusOption } from "./TaskFormModal";
@@ -30,6 +31,7 @@ export type ConvertSourceItem =
       color: string | null;
       startDateJalali: string;
       deadlineJalali: string;
+      assigneeIds?: string[];
     }
   | {
       kind: "SCHEDULE_EVENT";
@@ -40,6 +42,7 @@ export type ConvertSourceItem =
       color: string | null;
       eventDateJalali: string;
       status: ScheduleStatus;
+      assigneeIds?: string[];
     };
 
 interface ConvertEntityModalProps {
@@ -47,6 +50,7 @@ interface ConvertEntityModalProps {
   onClose: () => void;
   source: ConvertSourceItem | null;
   projects: LookupOption[];
+  employees?: LookupOption[];
   statuses?: TaskStatusOption[];
   defaultDateJalali?: string;
   redirectOnSuccess?: boolean;
@@ -60,6 +64,7 @@ export function ConvertEntityModal({
   onClose,
   source,
   projects,
+  employees = [],
   statuses = [],
   defaultDateJalali = "",
   redirectOnSuccess = false,
@@ -75,16 +80,37 @@ export function ConvertEntityModal({
   const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
   const [priority, setPriority] = useState<Priority>(source?.priority ?? "MEDIUM");
   const [selectedColor, setSelectedColor] = useState<string>(source?.color ?? "");
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>(
+    source?.assigneeIds ?? []
+  );
+  const [eventDate, setEventDate] = useState<string>(defaultDateJalali);
   const [hasTime, setHasTime] = useState(false);
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("11:00");
   const [confirmOverride, setConfirmOverride] = useState(false);
 
   useEffect(() => {
     if (!source) return;
     setPriority(source.priority);
     setSelectedColor(source.color ?? "");
+    setSelectedAssignees(source.assigneeIds ?? []);
+    setEventDate(
+      source.kind === "TASK"
+        ? source.deadlineJalali || source.startDateJalali || defaultDateJalali
+        : source.eventDateJalali
+    );
     setHasTime(false);
+    setStartTime("09:00");
+    setEndTime("11:00");
     setConfirmOverride(false);
-  }, [source]);
+  }, [source, defaultDateJalali]);
+
+  function toggleAssignee(id: string) {
+    setSelectedAssignees((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+    setConfirmOverride(false);
+  }
 
   useEffect(() => {
     if (!state.success) return;
@@ -96,11 +122,6 @@ export function ConvertEntityModal({
   }, [state.success, redirectOnSuccess, onClose, onSuccess, router]);
 
   if (!open || !source) return null;
-
-  const initialEventDate =
-    source.kind === "TASK"
-      ? source.deadlineJalali || source.startDateJalali || defaultDateJalali
-      : source.eventDateJalali;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -170,7 +191,11 @@ export function ConvertEntityModal({
                   </label>
                   <JalaliDatePicker
                     name="eventDate"
-                    defaultValue={initialEventDate}
+                    value={eventDate}
+                    onChange={(v) => {
+                      setEventDate(v);
+                      setConfirmOverride(false);
+                    }}
                     required
                   />
                 </div>
@@ -193,7 +218,10 @@ export function ConvertEntityModal({
                   <input
                     type="checkbox"
                     checked={hasTime}
-                    onChange={(e) => setHasTime(e.target.checked)}
+                    onChange={(e) => {
+                      setHasTime(e.target.checked);
+                      setConfirmOverride(false);
+                    }}
                     className="rounded border-slate-300"
                   />
                   <span>دارای ساعت شروع و پایان مشخص</span>
@@ -206,7 +234,11 @@ export function ConvertEntityModal({
                       <Input
                         name="startTime"
                         type="time"
-                        defaultValue="09:00"
+                        value={startTime}
+                        onChange={(e) => {
+                          setStartTime(e.target.value);
+                          setConfirmOverride(false);
+                        }}
                         dir="ltr"
                       />
                     </div>
@@ -215,7 +247,11 @@ export function ConvertEntityModal({
                       <Input
                         name="endTime"
                         type="time"
-                        defaultValue="11:00"
+                        value={endTime}
+                        onChange={(e) => {
+                          setEndTime(e.target.value);
+                          setConfirmOverride(false);
+                        }}
                         dir="ltr"
                       />
                     </div>
@@ -279,6 +315,14 @@ export function ConvertEntityModal({
               </div>
             </>
           )}
+
+          <AssigneeCapacityPicker
+            label={isTaskSource ? "افراد اعزامی" : "مسئول یا مسئولان"}
+            employees={employees}
+            selectedIds={selectedAssignees}
+            onToggle={toggleAssignee}
+            capacityQuery={undefined}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">

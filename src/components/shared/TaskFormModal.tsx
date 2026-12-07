@@ -350,8 +350,10 @@ export function TaskFormBody({
           color: editing.color,
           startDateJalali: editing.startDateJalali,
           deadlineJalali: editing.deadlineJalali,
+          assigneeIds: selectedAssignees,
         }}
         projects={projects}
+        employees={employees}
         statuses={statuses}
         redirectOnSuccess={redirectAfterConvert}
         onSuccess={() => onSuccess?.()}

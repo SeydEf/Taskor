@@ -203,6 +203,7 @@ export async function buildPdfBuffer<T>(
     size: "A4",
     layout: columns.length > 5 ? "landscape" : "portrait",
     margin: 32,
+    font: fontRegular,
   });
 
   const chunks: Buffer[] = [];

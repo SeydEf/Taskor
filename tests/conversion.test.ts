@@ -19,8 +19,12 @@ describe("conversion and decoupled schedule schemas", () => {
       status: "PLANNED",
       priority: "HIGH",
       color: "#2563eb",
+      assigneeIds: [validId, validProjectId, validId],
     });
     expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.assigneeIds).toEqual([validId, validProjectId]);
+    }
 
     const invalidTime = convertTaskToScheduleSchema.safeParse({
       taskId: validId,

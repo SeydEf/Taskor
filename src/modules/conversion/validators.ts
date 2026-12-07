@@ -49,6 +49,10 @@ export const convertTaskToScheduleSchema = z
       .default("PLANNED"),
     priority: z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]).default("MEDIUM"),
     color: colorField,
+    assigneeIds: z
+      .array(z.string().uuid())
+      .default([])
+      .transform((ids) => Array.from(new Set(ids))),
     confirmConflictOverride: z.boolean().default(false),
     overrideConflictNote: z
       .string()
@@ -89,6 +93,10 @@ export const convertScheduleToTaskSchema = z.object({
   statusId: z.string().uuid().optional().or(z.literal("")),
   priority: z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]).default("MEDIUM"),
   color: colorField,
+  assigneeIds: z
+    .array(z.string().uuid())
+    .default([])
+    .transform((ids) => Array.from(new Set(ids))),
   startDate: optionalJalaliSchema("تاریخ شروع"),
   deadline: optionalJalaliSchema("مهلت انجام"),
 });

@@ -290,8 +290,10 @@ export function ScheduleDetailWorkspace({
           color: event.color,
           eventDateJalali: event.eventDateJalali,
           status: event.status as ScheduleStatus,
+          assigneeIds: event.assigneeIds,
         }}
         projects={projects}
+        employees={employees}
         statuses={statuses}
         redirectOnSuccess
       />

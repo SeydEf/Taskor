@@ -219,8 +219,10 @@ export function TaskDetailWorkspace({
           color: task.color,
           startDateJalali: task.startDateJalali,
           deadlineJalali: task.deadlineJalali,
+          assigneeIds: task.assigneeIds,
         }}
         projects={projects}
+        employees={employees}
         statuses={statuses}
         defaultDateJalali={todayJalali}
         redirectOnSuccess

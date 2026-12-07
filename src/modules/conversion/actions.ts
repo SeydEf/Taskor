@@ -37,6 +37,10 @@ export async function convertTaskToScheduleAction(
   formData: FormData
 ): Promise<ConvertActionState> {
   const session = await requireAdmin();
+  const assigneeIds = formData
+    .getAll("assigneeIds")
+    .map((v) => v.toString())
+    .filter(Boolean);
   const parsed = convertTaskToScheduleSchema.safeParse({
     taskId: formData.get("taskId")?.toString() ?? "",
     eventDate: formData.get("eventDate")?.toString() ?? "",
@@ -46,6 +50,7 @@ export async function convertTaskToScheduleAction(
     status: formData.get("status")?.toString() ?? "PLANNED",
     priority: formData.get("priority")?.toString() ?? "MEDIUM",
     color: formData.get("color")?.toString() ?? "",
+    assigneeIds,
     confirmConflictOverride: formData.get("confirmConflictOverride") === "true",
     overrideConflictNote: formData.get("overrideConflictNote")?.toString() ?? "",
   });
@@ -92,12 +97,17 @@ export async function convertScheduleToTaskAction(
   formData: FormData
 ): Promise<ConvertActionState> {
   const session = await requireAdmin();
+  const assigneeIds = formData
+    .getAll("assigneeIds")
+    .map((v) => v.toString())
+    .filter(Boolean);
   const parsed = convertScheduleToTaskSchema.safeParse({
     eventId: formData.get("eventId")?.toString() ?? "",
     projectId: formData.get("projectId")?.toString() ?? "",
     statusId: formData.get("statusId")?.toString() ?? "",
     priority: formData.get("priority")?.toString() ?? "MEDIUM",
     color: formData.get("color")?.toString() ?? "",
+    assigneeIds,
     startDate: formData.get("startDate")?.toString() ?? "",
     deadline: formData.get("deadline")?.toString() ?? "",
   });

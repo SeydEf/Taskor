@@ -44,13 +44,21 @@ export async function convertTaskToScheduleEvent(
   return db.$transaction(async (tx) => {
     const task = await tx.task.findUnique({
       where: { id: input.taskId },
-      include: { assignees: true },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        projectId: true,
+        teamId: true,
+        location: true,
+        archivedAt: true,
+      },
     });
     if (!task || task.archivedAt) {
       return { ok: false, error: "تسک مورد نظر یافت نشد." };
     }
 
-    const employeeIds = task.assignees.map((a) => a.employeeId);
+    const employeeIds = input.assigneeIds;
     const conflicts =
       input.status === "CANCELLED"
         ? []
@@ -129,7 +137,15 @@ export async function convertScheduleEventToTask(
   return db.$transaction(async (tx) => {
     const ev = await tx.scheduleEvent.findUnique({
       where: { id: input.eventId },
-      include: { assignees: true },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        teamId: true,
+        location: true,
+        status: true,
+        archivedAt: true,
+      },
     });
     if (!ev || ev.archivedAt) {
       return { ok: false, error: "برنامه اجرایی مورد نظر یافت نشد." };
@@ -173,7 +189,7 @@ export async function convertScheduleEventToTask(
         completedAt: status.isCompleted ? new Date() : null,
         sortOrder: nextSortOrder,
         assignees: {
-          create: ev.assignees.map((a) => ({ employeeId: a.employeeId })),
+          create: input.assigneeIds.map((employeeId) => ({ employeeId })),
         },
       },
     });
