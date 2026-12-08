@@ -443,8 +443,10 @@ export function Operations3DScene({
             color: isDark ? 0x67e8f9 : 0x1d4ed8,
           })
         );
+        const initialOffset = p / 4;
+        dot.position.copy(curve.getPointAt(initialOffset));
         scene.add(dot);
-        pts.push({ mesh: dot, offset: p / 4, speed: 0.36 });
+        pts.push({ mesh: dot, offset: initialOffset, speed: 0.36 });
       }
       particleTracks.push({ curve, particles: pts });
     }
@@ -740,12 +742,15 @@ export function Operations3DScene({
 
     // Animation loop gated by prefers-reduced-motion & user pause
     let rafId = 0;
-    let prevTime = performance.now();
+    let prevTime: number | null = null;
     let elapsed = 0;
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      const dt =
+        prevTime === null
+          ? 0
+          : Math.max(0, Math.min(0.05, (now - prevTime) / 1000));
       prevTime = now;
 
       const allowMotion = !motionRef.current.paused && !motionRef.current.reduced;
@@ -764,7 +769,8 @@ export function Operations3DScene({
 
         particleTracks.forEach((track) => {
           track.particles.forEach((pt) => {
-            const t = (elapsed * pt.speed + pt.offset) % 1;
+            const rawT = elapsed * pt.speed + pt.offset;
+            const t = ((rawT % 1) + 1) % 1;
             const pos = track.curve.getPointAt(t);
             pt.mesh.position.copy(pos);
           });
