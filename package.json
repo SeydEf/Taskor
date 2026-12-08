@@ -22,6 +22,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/vazirmatn": "^5.2.5",
     "@prisma/client": "^6.19.0",
+    "@types/three": "^0.187.0",
     "arabic-persian-reshaper": "^1.0.1",
     "bidi-js": "^1.1.0",
     "clsx": "^2.1.1",
@@ -37,6 +38,7 @@
     "react-dom": "^19.1.0",
     "recharts": "^3.11.3",
     "tailwind-merge": "^3.3.0",
+    "three": "^0.187.0",
     "vazirmatn": "^33.0.3",
     "zod": "^3.25.0"
   },
