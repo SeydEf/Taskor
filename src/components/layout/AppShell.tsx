@@ -13,7 +13,6 @@ import {
   KanbanSquare,
   LayoutDashboard,
   LogOut,
-  Menu,
   Plus,
   ReceiptText,
   Settings,
@@ -26,6 +25,7 @@ import { logoutAction } from "@/modules/auth/actions";
 import { NavigationHistoryTracker } from "@/components/shared/SmartBackButton";
 import { Badge, Button } from "@/components/ui/primitives";
 import { ThemeToggle } from "./ThemeToggle";
+import { MobileFloatingNav } from "./MobileFloatingNav";
 import { NAV_ITEMS, type NavItem } from "./nav-items";
 import { GlobalLookupsProvider } from "./GlobalLookupsContext";
 import { QuickAddModal, type GlobalLookupOptions } from "./QuickAddModal";
@@ -197,74 +197,20 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 pb-24 lg:p-6 lg:pb-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-4 pb-28 lg:p-6 lg:pb-8 max-w-[1600px] w-full mx-auto">
           <GlobalLookupsProvider value={lookups}>
             {children}
           </GlobalLookupsProvider>
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 min-h-16 pb-[env(safe-area-inset-bottom)] border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-        <Link
-          href="/"
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 text-[11px]",
-            isActive("/")
-              ? "text-blue-600 dark:text-blue-400 font-medium"
-              : "text-slate-500 dark:text-slate-400"
-          )}
-        >
-          <LayoutDashboard className="h-5 w-5" />
-          <span>داشبورد</span>
-        </Link>
-
-        <Link
-          href="/daily"
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 text-[11px]",
-            isActive("/daily")
-              ? "text-blue-600 dark:text-blue-400 font-medium"
-              : "text-slate-500 dark:text-slate-400"
-          )}
-        >
-          <CalendarCheck2 className="h-5 w-5" />
-          <span>امروز</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          aria-label="ثبت سریع"
-          className="flex items-center justify-center"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
-            <Plus className="h-5 w-5" />
-          </span>
-        </button>
-
-        <Link
-          href="/tasks"
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 text-[11px]",
-            isActive("/tasks")
-              ? "text-blue-600 dark:text-blue-400 font-medium"
-              : "text-slate-500 dark:text-slate-400"
-          )}
-        >
-          <KanbanSquare className="h-5 w-5" />
-          <span>کانبان</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center gap-1 text-[11px] text-slate-600 dark:text-slate-300"
-        >
-          <Menu className="h-5 w-5" />
-          <span>منو</span>
-        </button>
-      </nav>
+      {/* Mobile Floating Liquid Glass Navigation */}
+      <MobileFloatingNav
+        pathname={pathname}
+        mobileMenuOpen={mobileMenuOpen}
+        onOpenQuickAdd={() => setQuickAddOpen(true)}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+      />
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
