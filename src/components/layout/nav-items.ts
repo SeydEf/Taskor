@@ -23,7 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/tasks", label: "وظایف", iconName: "KanbanSquare", enabled: true },
   { href: "/daily", label: "برنامه امروز", iconName: "CalendarCheck2", enabled: true },
   { href: "/calendar", label: "تقویم شمسی", iconName: "CalendarDays", enabled: true },
-  { href: "/capacity", label: "ظرفیت نیروها", iconName: "Gauge", enabled: true },
+  // { href: "/capacity", label: "ظرفیت نیروها", iconName: "Gauge", enabled: true },
   { href: "/team", label: "افراد و تیم‌ها", iconName: "Users", enabled: true },
   { href: "/projects", label: "پروژه‌ها", iconName: "FolderKanban", enabled: true },
   { href: "/equipment", label: "تجهیزات و تعمیرات", iconName: "Wrench", enabled: true },
