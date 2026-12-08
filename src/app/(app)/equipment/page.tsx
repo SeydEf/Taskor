@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import QRCode from "qrcode";
 import type { EquipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { formatJalaliAscii, formatJalaliDate } from "@/lib/jalali";
@@ -35,7 +37,8 @@ export default async function EquipmentPage({
   const sortDir = params.sortDir === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number(params.page) || 1);
 
-  const [res, projects, tasks] = await Promise.all([
+  const [reqHeaders, res, projects, tasks] = await Promise.all([
+    headers(),
     listEquipment({
       search: params.q?.trim() ?? "",
       status,
@@ -59,9 +62,23 @@ export default async function EquipmentPage({
     }),
   ]);
 
+  const host = reqHeaders.get("host");
+  const proto = reqHeaders.get("x-forwarded-proto") || "http";
+  const qrSvgs = await Promise.all(
+    res.items.map((eq) => {
+      const targetUrl = host
+        ? `${proto}://${host}/equipment/${eq.id}`
+        : `/equipment/${eq.id}`;
+      return QRCode.toString(targetUrl, {
+        type: "svg",
+        margin: 1,
+      });
+    })
+  );
+
   return (
     <EquipmentWorkspace
-      items={res.items.map((eq) => ({
+      items={res.items.map((eq, idx) => ({
         id: eq.id,
         trackingCode: eq.trackingCode,
         name: eq.name,
@@ -81,9 +98,13 @@ export default async function EquipmentPage({
         projectId: eq.projectId,
         projectLabel: eq.project ? `${eq.project.name} (${eq.project.code})` : null,
         taskId: eq.taskId,
+        taskTitle: eq.task?.title ?? null,
         movementsCount: eq._count.movements,
+        qrSvg: qrSvgs[idx],
       }))}
       total={res.total}
+      allCount={res.allCount}
+      statusCounts={res.statusCounts}
       page={res.page}
       pageSize={res.pageSize}
       projects={projects.map((p) => ({

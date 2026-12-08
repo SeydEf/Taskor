@@ -47,7 +47,6 @@ export default async function EquipmentDetailPage({
   const qrSvg = await QRCode.toString(targetUrl, {
     type: "svg",
     margin: 1,
-    width: 160,
   });
 
   const { equipment, attachments, activities } = detail;

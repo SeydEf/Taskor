@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource/vazirmatn/400.css";
 import "@fontsource/vazirmatn/500.css";
 import "@fontsource/vazirmatn/700.css";
@@ -8,6 +8,16 @@ import { ThemeProvider } from "@/components/layout/ThemeProvider";
 export const metadata: Metadata = {
   title: "تسکور | سامانه مدیریت عملیات و پروژه‌ها",
   description: "سامانه جامع مدیریت عملیات، پروژه‌ها، وظایف، ظرفیت نیروها و تجهیزات",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+  ],
 };
 
 export default function RootLayout({

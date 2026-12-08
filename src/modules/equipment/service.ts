@@ -59,9 +59,8 @@ export async function listEquipment({
   page = 1,
   pageSize = 15,
 }: ListEquipmentParams = {}) {
-  const where: Prisma.EquipmentWhereInput = {
+  const baseWhere: Prisma.EquipmentWhereInput = {
     archivedAt: null,
-    ...(status !== "ALL" ? { status } : {}),
     ...(category ? { category } : {}),
     ...(projectId ? { projectId } : {}),
     ...(search
@@ -79,12 +78,17 @@ export async function listEquipment({
       : {}),
   };
 
+  const where: Prisma.EquipmentWhereInput = {
+    ...baseWhere,
+    ...(status !== "ALL" ? { status } : {}),
+  };
+
   const orderBy: Prisma.EquipmentOrderByWithRelationInput = {
     [sortBy]: sortDir,
   };
 
   const safePage = Math.max(1, page);
-  const [items, total, distinctCategories] = await Promise.all([
+  const [items, total, distinctCategories, groupedStatuses] = await Promise.all([
     db.equipment.findMany({
       where,
       orderBy,
@@ -103,11 +107,34 @@ export async function listEquipment({
       select: { category: true },
       orderBy: { category: "asc" },
     }),
+    db.equipment.groupBy({
+      by: ["status"],
+      where: baseWhere,
+      _count: { _all: true },
+    }),
   ]);
+
+  const statusCounts: Record<EquipmentStatus, number> = {
+    REGISTERED: 0,
+    PENDING_INSPECTION: 0,
+    IN_REPAIR: 0,
+    WAITING_PARTS: 0,
+    READY_FOR_DELIVERY: 0,
+    DELIVERED: 0,
+    RETURNED: 0,
+    CANCELLED: 0,
+  };
+  let allCount = 0;
+  for (const row of groupedStatuses) {
+    statusCounts[row.status] = row._count._all;
+    allCount += row._count._all;
+  }
 
   return {
     items,
     total,
+    allCount,
+    statusCounts,
     page: safePage,
     pageSize,
     categories: distinctCategories
