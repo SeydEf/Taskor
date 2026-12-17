@@ -4,10 +4,7 @@ import Link from "next/link";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,7 +16,6 @@ import {
   CheckCircle2,
   Coins,
   FolderKanban,
-  Gauge,
   TrendingUp,
   Wrench,
 } from "lucide-react";
@@ -61,8 +57,6 @@ export function DashboardCharts({
     0
   );
 
-  const capacityMembers = data.teamCapacity.members.slice(0, 8);
-
   const equipmentMax = Math.max(
     1,
     ...data.equipmentFunnel.map((s) => s.count)
@@ -72,28 +66,11 @@ export function DashboardCharts({
     0
   );
 
-  const invoiceBarData = data.invoicePipeline.byStatus
-    .filter((s) => s.count > 0 || s.isPending)
-    .map((s) => ({
-      name: s.label,
-      میلیون‌تومان: s.amountMillions,
-      تعداد: s.count,
-      rawAmount: s.amount,
-      isPending: s.isPending,
-      status: s.status,
-    }));
-
-  const invoiceTrendData = data.invoicePipeline.trend.map((t) => ({
-    label: toPersianDigits(t.label),
-    میلیون‌تومان: t.amountMillions,
-    تعداد: t.count,
-  }));
-
   return (
     <div className="space-y-4">
-      {/* Row 1: Task Velocity Trend + Team Capacity & Workload */}
+      {/* Row 1: Schedule Velocity Trend + Equipment Repair Funnel */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* 1. Task Velocity */}
+        {/* 1. Schedule Velocity */}
         <Card className="xl:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -220,127 +197,7 @@ export function DashboardCharts({
           </div>
         </Card>
 
-        {/* 2. Team Capacity & Workload */}
-        <Card className="xl:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-                <Gauge className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  ظرفیت و بار کاری نیروها (هفته جاری)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ساعات برنامه‌ریزی‌شده نسبت به ظرفیت کاری هفتگی
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/capacity"
-              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400 shrink-0"
-            >
-              <span>ماتریس ظرفیت</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center text-xs dark:bg-slate-800/70">
-            <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">میانگین اشغال</p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-                {toPersianDigits(data.teamCapacity.summary.avgUtilization)}٪
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">ساعت پرشده / کل</p>
-              <p className="mt-0.5 text-base font-bold text-blue-600 dark:text-blue-400">
-                {toPersianDigits(data.teamCapacity.summary.totalScheduledHours)} /{" "}
-                {toPersianDigits(data.teamCapacity.summary.totalCapacityHours)}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">دارای تداخل</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-base font-bold",
-                  data.teamCapacity.summary.conflictStaffCount > 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-600 dark:text-emerald-400"
-                )}
-              >
-                {toPersianDigits(data.teamCapacity.summary.conflictStaffCount)} نفر
-              </p>
-            </div>
-          </div>
-
-          {capacityMembers.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-400">
-              نیروی فعالی برای نمایش ظرفیت ثبت نشده است.
-            </p>
-          ) : (
-            <div className="space-y-2.5 max-h-64 overflow-y-auto pe-1">
-              {capacityMembers.map((m) => {
-                const isOver = m.utilizationPercent > 100;
-                const isHigh = m.utilizationPercent >= 80 && !isOver;
-                const barWidth = Math.min(100, m.utilizationPercent);
-                return (
-                  <div key={m.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                          {m.name}
-                        </span>
-                        {m.conflictDaysCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 shrink-0">
-                            <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
-                            تداخل
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>
-                          {toPersianDigits(m.scheduledHours)} از{" "}
-                          {toPersianDigits(m.capacityHours)} س
-                        </span>
-                        <span
-                          className={cn(
-                            "font-bold w-9 text-left",
-                            isOver
-                              ? "text-rose-600 dark:text-rose-400"
-                              : isHigh
-                                ? "text-amber-600 dark:text-amber-400"
-                                : "text-emerald-600 dark:text-emerald-400"
-                          )}
-                        >
-                          {toPersianDigits(m.utilizationPercent)}٪
-                        </span>
-                      </div>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div
-                        className={cn(
-                          "h-full rounded-full transition-all",
-                          isOver
-                            ? "bg-rose-500"
-                            : isHigh
-                              ? "bg-amber-500"
-                              : "bg-cyan-500"
-                        )}
-                        style={{ width: `${barWidth}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Row 2: Equipment Repair Funnel + Invoice Financial Pipeline */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* 3. Equipment & Repairs Funnel */}
+        {/* 2. Equipment & Repairs Funnel */}
         <Card className="xl:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -425,158 +282,9 @@ export function DashboardCharts({
           </div>
         </Card>
 
-        {/* 4. Invoices Financial Analysis */}
-        <Card className="xl:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                <Coins className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  تحلیل مالی و وضعیت فاکتورها
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مبالغ بر حسب میلیون تومان در هر مرحله و روند ثبت فاکتورها
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/invoices"
-              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400 shrink-0"
-            >
-              <span>مدیریت فاکتورها</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/50">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">کل مبلغ فاکتورهای فعال</p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-                {formatToman(BigInt(data.invoicePipeline.totalAmount || "0"))}
-              </p>
-            </div>
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
-              <p className="text-[11px] text-amber-800 dark:text-amber-300">در جریان / انتظار اقدام</p>
-              <p className="mt-0.5 text-sm font-bold text-amber-700 dark:text-amber-300">
-                {formatToman(BigInt(data.invoicePipeline.pendingAmount || "0"))}
-              </p>
-            </div>
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-              <p className="text-[11px] text-emerald-800 dark:text-emerald-300">تحویل به بازرگانی/حسابداری</p>
-              <p className="mt-0.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                {formatToman(BigInt(data.invoicePipeline.handedAmount || "0"))}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-            <div className="lg:col-span-7 h-56" dir="ltr">
-              {invoiceBarData.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                  فاکتوری ثبت نشده است.
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={invoiceBarData}
-                    margin={{ top: 8, right: 8, left: -12, bottom: 20 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(148, 163, 184, 0.2)"
-                    />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 10, fill: "#64748b" }}
-                      interval={0}
-                      angle={-18}
-                      textAnchor="end"
-                      height={48}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11, fill: "#64748b" }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(v) => toPersianDigits(v)}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: "12px",
-                        border: "1px solid rgba(148,163,184,0.3)",
-                        fontSize: "12px",
-                        direction: "rtl",
-                      }}
-                      formatter={(_val, _name, item) => {
-                        const raw = item?.payload?.rawAmount ?? "0";
-                        const cnt = item?.payload?.تعداد ?? 0;
-                        return [
-                          `${formatToman(BigInt(raw))} (${toPersianDigits(cnt)} فقره)`,
-                          "مبلغ",
-                        ];
-                      }}
-                    />
-                    <Bar dataKey="میلیون‌تومان" radius={[6, 6, 0, 0]}>
-                      {invoiceBarData.map((entry) => (
-                        <Cell
-                          key={entry.status}
-                          fill={entry.isPending ? "#f59e0b" : "#10b981"}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-
-            <div className="lg:col-span-5 h-56 flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                روند ثبت مالی در {RANGE_LABELS[data.range]} (میلیون تومان)
-              </p>
-              <div className="h-40 w-full" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={invoiceTrendData}
-                    margin={{ top: 6, right: 4, left: -20, bottom: 0 }}
-                  >
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 10, fill: "#64748b" }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10, fill: "#64748b" }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(v) => toPersianDigits(v)}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: "10px",
-                        fontSize: "11px",
-                        direction: "rtl",
-                      }}
-                      formatter={(val: unknown) => [
-                        `${toPersianDigits(String(val ?? 0))} میلیون تومان`,
-                        "مبلغ دوره",
-                      ]}
-                    />
-                    <Bar
-                      dataKey="میلیون‌تومان"
-                      fill="#3b82f6"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        </Card>
       </div>
 
-      {/* Row 3: Project Health Matrix (Synced with 3D Isometric Towers) */}
+      {/* Row 2: Project Health Matrix (Synced with 3D Isometric Towers) */}
       <Card className="p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -744,6 +452,53 @@ export function DashboardCharts({
             </table>
           </div>
         )}
+      </Card>
+
+      {/* Row 3: Invoices Financial Summary Cards */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <Coins className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                تحلیل مالی و وضعیت فاکتورها
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                خلاصه وضعیت مالی فاکتورهای فعال و تحویل‌شده
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/invoices"
+            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400 shrink-0"
+          >
+            <span>مدیریت فاکتورها</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+            <p className="text-xs text-slate-500 dark:text-slate-400">کل مبلغ فاکتورهای فعال</p>
+            <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+              {formatToman(BigInt(data.invoicePipeline.totalAmount || "0"))}
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <p className="text-xs text-amber-800 dark:text-amber-300">در جریان / انتظار اقدام</p>
+            <p className="mt-1 text-base font-bold text-amber-700 dark:text-amber-300">
+              {formatToman(BigInt(data.invoicePipeline.pendingAmount || "0"))}
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <p className="text-xs text-emerald-800 dark:text-emerald-300">تحویل به بازرگانی/حسابداری</p>
+            <p className="mt-1 text-base font-bold text-emerald-700 dark:text-emerald-300">
+              {formatToman(BigInt(data.invoicePipeline.handedAmount || "0"))}
+            </p>
+          </div>
+        </div>
       </Card>
     </div>
   );

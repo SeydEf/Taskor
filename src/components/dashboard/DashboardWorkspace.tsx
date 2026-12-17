@@ -8,6 +8,7 @@ import {
   Bell,
   CalendarCheck2,
   CheckCircle2,
+  ChevronLeft,
   Clock,
   FilterX,
   FolderKanban,
@@ -26,7 +27,10 @@ import { formatToman, toPersianDigits } from "@/lib/persian";
 import { cn } from "@/lib/utils";
 import { Badge, Card } from "@/components/ui/primitives";
 import { DashboardCharts } from "./DashboardCharts";
-import { DashboardOperationsPanels } from "./DashboardOperationsPanels";
+import {
+  DashboardActivityPanel,
+  DashboardOperationsPanels,
+} from "./DashboardOperationsPanels";
 
 const Operations3DScene = dynamic(
   () => import("./Operations3DScene").then((m) => m.Operations3DScene),
@@ -213,10 +217,113 @@ export function DashboardWorkspace({
     },
   };
 
+  const healthTone =
+    counts.healthScore >= 80
+      ? "text-emerald-600 dark:text-emerald-400"
+      : counts.healthScore >= 55
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-rose-600 dark:text-rose-400";
+
+  const healthBg =
+    counts.healthScore >= 80
+      ? "bg-emerald-500"
+      : counts.healthScore >= 55
+        ? "bg-amber-500"
+        : "bg-rose-500";
+
+  const mobileModuleCards = kpis.slice(3);
+
   return (
-    <div className="space-y-5">
-      {/* Executive Header + Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Mobile Compact Header (< sm) */}
+      <div className="sm:hidden space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+              داشبورد مدیریتی
+            </h1>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              بروزرسانی ساعت {formatTehranTime(data.generatedAtIso)}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAutoRefresh((v) => !v)}
+              aria-pressed={autoRefresh}
+              aria-label="بروزرسانی خودکار"
+              title="بروزرسانی زنده (۶۰ ثانیه)"
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors active:scale-95",
+                autoRefresh
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  : "border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+              )}
+            >
+              <Radio
+                className={cn("h-4 w-4", autoRefresh && "animate-pulse")}
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadDashboard(range, selectedProjectId)}
+              disabled={loading}
+              aria-label="بروزرسانی داده‌ها"
+              title="بروزرسانی"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-50 active:scale-95 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", loading && "animate-spin")}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+
+        {activeProject && (
+          <div className="flex items-center">
+            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 gap-1.5 py-1">
+              <span>فیلتر پروژه: {activeProject.name}</span>
+              <button
+                type="button"
+                onClick={() => handleSelectProject(null)}
+                className="hover:text-rose-600 cursor-pointer"
+                aria-label="حذف فیلتر پروژه"
+              >
+                <FilterX className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </Badge>
+          </div>
+        )}
+
+        {/* Full-Width Segmented Range Switcher */}
+        <div
+          className="grid grid-cols-3 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800/80"
+          role="group"
+          aria-label="بازه زمانی نمودارها"
+        >
+          {RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => handleRangeChange(opt.value)}
+              className={cn(
+                "h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                range === opt.value
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Desktop & Tablet Executive Header (sm+) */}
+      <div className="hidden sm:flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -295,7 +402,7 @@ export function DashboardWorkspace({
               className={cn("h-3.5 w-3.5", autoRefresh && "animate-pulse")}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">زنده (۶۰ث)</span>
+            <span>زنده (۶۰ث)</span>
           </button>
 
           <Link
@@ -306,7 +413,7 @@ export function DashboardWorkspace({
           </Link>
           <Link
             href="/calendar"
-            className="hidden sm:inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
           >
             تقویم شمسی
           </Link>
@@ -323,11 +430,169 @@ export function DashboardWorkspace({
         </div>
       )}
 
-      {/* Live Operational Alerts */}
+      {/* Mobile Operational Summary Hero + Compact Alerts + 2x2 Module Bento (< sm) */}
+      <div className="sm:hidden space-y-3">
+        {/* Hero Operational Strip */}
+        <Card className="p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className={cn("h-2.5 w-2.5 rounded-full", healthBg)} />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                وضعیت عملیات اجرایی
+              </span>
+            </div>
+            <span className={cn("text-xs font-bold", healthTone)}>
+              سلامت {toPersianDigits(counts.healthScore)}٪
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Link
+              href="/daily"
+              className="rounded-xl bg-slate-50 p-2.5 text-center transition-transform active:scale-95 dark:bg-slate-800/60"
+            >
+              <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                برنامه امروز
+              </p>
+              <p
+                className={cn(
+                  "mt-1 text-lg font-bold leading-none",
+                  counts.conflictTodayCount > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-cyan-600 dark:text-cyan-400"
+                )}
+              >
+                {toPersianDigits(counts.todayEventCount)}
+              </p>
+              <p className="mt-1 text-[10px] text-slate-400 truncate">
+                {counts.conflictTodayCount > 0
+                  ? `${toPersianDigits(counts.conflictTodayCount)} تداخل`
+                  : `${toPersianDigits(counts.engagedTodayCount)} نیرو`}
+              </p>
+            </Link>
+
+            <Link
+              href="/daily?view=kanban"
+              className="rounded-xl bg-slate-50 p-2.5 text-center transition-transform active:scale-95 dark:bg-slate-800/60"
+            >
+              <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                باز / در اجرا
+              </p>
+              <p className="mt-1 text-lg font-bold leading-none text-blue-600 dark:text-blue-400">
+                {toPersianDigits(counts.openEventCount)}
+                <span className="text-xs font-medium text-slate-400">
+                  /{toPersianDigits(counts.inProgressEventCount)}
+                </span>
+              </p>
+              <p className="mt-1 text-[10px] text-slate-400 truncate">
+                {toPersianDigits(counts.completedInRangeCount)} انجام‌شده
+              </p>
+            </Link>
+
+            <Link
+              href="/calendar"
+              className={cn(
+                "rounded-xl p-2.5 text-center transition-transform active:scale-95",
+                counts.overdueEventCount > 0
+                  ? "bg-rose-50/90 dark:bg-rose-500/10"
+                  : "bg-emerald-50/70 dark:bg-emerald-500/10"
+              )}
+            >
+              <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                عقب‌افتاده
+              </p>
+              <p
+                className={cn(
+                  "mt-1 text-lg font-bold leading-none",
+                  counts.overdueEventCount > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-emerald-600 dark:text-emerald-400"
+                )}
+              >
+                {toPersianDigits(counts.overdueEventCount)}
+              </p>
+              <p className="mt-1 text-[10px] text-slate-400 truncate">
+                {toPersianDigits(counts.approachingEventCount)} پیش‌رو
+              </p>
+            </Link>
+          </div>
+        </Card>
+
+        {/* Mobile Compact Tappable Alerts */}
+        {data.liveAlerts.length > 0 && (
+          <div role="status" className="space-y-1.5">
+            {data.liveAlerts.map((al) => (
+              <Link
+                key={al.id}
+                href={al.href}
+                className={cn(
+                  "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-transform active:scale-[0.99]",
+                  al.severity === "critical"
+                    ? "border-rose-200/80 bg-rose-50/80 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                    : al.severity === "success"
+                      ? "border-emerald-200/80 bg-emerald-50/80 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                      : "border-amber-200/80 bg-amber-50/80 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
+                )}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  {al.severity === "critical" ? (
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : al.severity === "success" ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{toPersianDigits(al.text)}</span>
+                </span>
+                <ChevronLeft className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {/* Balanced 2x2 Module Bento Grid (zero orphan cards) */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {mobileModuleCards.map((k) => {
+            const Icon = k.icon;
+            const st = toneStyles[k.tone];
+            return (
+              <Link
+                key={k.label}
+                href={k.href}
+                className="block active:scale-[0.98] transition-transform"
+              >
+                <Card className="p-3 h-full space-y-1.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      {k.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg",
+                        st.badge
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className={cn("text-base font-bold leading-tight", st.value)}>
+                    {k.value}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {k.sub}
+                  </p>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Desktop & Tablet Live Operational Alerts (sm+) */}
       {data.liveAlerts.length > 0 && (
         <Card
           role="status"
-          className="p-3 border-amber-200/90 bg-amber-50/75 dark:border-amber-900/60 dark:bg-amber-950/30"
+          className="hidden sm:block p-3 border-amber-200/90 bg-amber-50/75 dark:border-amber-900/60 dark:bg-amber-950/30"
         >
           <div className="flex items-start gap-2.5">
             <Bell className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
@@ -361,8 +626,8 @@ export function DashboardWorkspace({
         </Card>
       )}
 
-      {/* 7 High-Signal KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+      {/* Desktop & Tablet 7 High-Signal KPI Cards (sm+) */}
+      <div className="hidden sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         {kpis.map((k) => {
           const Icon = k.icon;
           const st = toneStyles[k.tone];
@@ -394,6 +659,9 @@ export function DashboardWorkspace({
         })}
       </div>
 
+      {/* Today's Timeline & Urgent Tasks */}
+      <DashboardOperationsPanels data={data} />
+
       {/* Interactive Three.js 3D Command Center */}
       <Operations3DScene
         projects={data.projectHealth}
@@ -410,8 +678,8 @@ export function DashboardWorkspace({
         onSelectProject={handleSelectProject}
       />
 
-      {/* Today's Timeline, Urgent Tasks & Activity Feed */}
-      <DashboardOperationsPanels data={data} />
+      {/* Recent Activity Feed */}
+      <DashboardActivityPanel data={data} />
     </div>
   );
 }

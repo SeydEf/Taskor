@@ -25,15 +25,8 @@ export function DashboardOperationsPanels({
     (e) => e.startMinutes === null || e.endMinutes === null
   );
 
-  const activityItems: ActivityFeedItem[] = data.recentLogs.map((l) => ({
-    ...l,
-    createdAt: new Date(l.createdAt),
-  }));
-
   return (
-    <div className="space-y-4">
-      {/* Today's Hourly Schedule Timeline + Urgent Tasks */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Today's Schedule */}
         <Card className="p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -255,23 +248,34 @@ export function DashboardOperationsPanels({
             </ul>
           )}
         </Card>
-      </div>
+    </div>
+  );
+}
 
-      {/* Recent Activity */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            آخرین فعالیت‌های سامانه
-          </h2>
-          <Link
-            href="/activity"
-            className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-          >
-            تاریخچه کامل عملیات
-          </Link>
-        </div>
-        <ActivityFeed items={activityItems} />
+export function DashboardActivityPanel({
+  data,
+}: {
+  data: DashboardPayload;
+}) {
+  const activityItems: ActivityFeedItem[] = data.recentLogs.map((l) => ({
+    ...l,
+    createdAt: new Date(l.createdAt),
+  }));
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          آخرین فعالیت‌های سامانه
+        </h2>
+        <Link
+          href="/activity"
+          className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+        >
+          تاریخچه کامل عملیات
+        </Link>
       </div>
+      <ActivityFeed items={activityItems} />
     </div>
   );
 }
