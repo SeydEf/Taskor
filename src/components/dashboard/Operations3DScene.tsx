@@ -470,9 +470,9 @@ export function Operations3DScene({
     });
 
     // 3) Isometric 3D Project Towers arranged in a clean 2-row architectural grid (z = -1.6 and z = -4.6)
-    const maxTasksInSet = Math.max(
+    const maxEventsInSet = Math.max(
       1,
-      ...visibleProjects.map((p) => p.totalTasks)
+      ...visibleProjects.map((p) => p.totalEvents)
     );
 
     visibleProjects.forEach((proj, idx) => {
@@ -510,21 +510,21 @@ export function Operations3DScene({
       interactiveMeshes.push(pad);
 
       // Stacked Prism Segments: Completed (Emerald) + InProgress/Open (Blue) + Overdue Crown (Rose)
-      const totalScale = 0.7 + (proj.totalTasks / maxTasksInSet) * 3.1;
-      const total = Math.max(1, proj.totalTasks);
+      const totalScale = 0.7 + (proj.totalEvents / maxEventsInSet) * 3.1;
+      const total = Math.max(1, proj.totalEvents);
 
       const completedH =
-        proj.totalTasks > 0
-          ? Math.max(0.15, (proj.completedTasks / total) * totalScale)
+        proj.totalEvents > 0
+          ? Math.max(0.15, (proj.completedEvents / total) * totalScale)
           : 0.25;
-      const normalOpenCount = Math.max(0, proj.openTasks - proj.overdueTasks);
+      const normalOpenCount = Math.max(0, proj.openEvents - proj.overdueEvents);
       const openH =
-        proj.totalTasks > 0
+        proj.totalEvents > 0
           ? (normalOpenCount / total) * totalScale
           : 0.15;
       const overdueH =
-        proj.totalTasks > 0 && proj.overdueTasks > 0
-          ? Math.max(0.28, (proj.overdueTasks / total) * totalScale)
+        proj.totalEvents > 0 && proj.overdueEvents > 0
+          ? Math.max(0.28, (proj.overdueEvents / total) * totalScale)
           : 0;
 
       let cursorY = 0.16;
@@ -911,11 +911,11 @@ export function Operations3DScene({
         <div className="pointer-events-none absolute top-3 right-3 hidden sm:flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-2 text-[11px] backdrop-blur-md dark:border-slate-700/80 dark:bg-slate-900/80">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
-            <span className="text-slate-700 dark:text-slate-300">تسک تکمیل‌شده</span>
+            <span className="text-slate-700 dark:text-slate-300">برنامه انجام‌شده</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-xs bg-blue-500" />
-            <span className="text-slate-700 dark:text-slate-300">تسک باز / در جریان</span>
+            <span className="text-slate-700 dark:text-slate-300">برنامه باز / در اجرا</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-xs bg-rose-500" />
@@ -970,15 +970,15 @@ export function Operations3DScene({
                 </div>
                 <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-600 dark:text-slate-300">
                   <span>پیشرفت: {toPersianDigits(hovered.data.completionRate)}٪</span>
-                  <span>کل تسک: {toPersianDigits(hovered.data.totalTasks)}</span>
+                  <span>کل برنامه: {toPersianDigits(hovered.data.totalEvents)}</span>
                   <span
                     className={
-                      hovered.data.overdueTasks > 0
+                      hovered.data.overdueEvents > 0
                         ? "text-rose-600 dark:text-rose-400 font-semibold"
                         : ""
                     }
                   >
-                    عقب‌افتاده: {toPersianDigits(hovered.data.overdueTasks)}
+                    عقب‌افتاده: {toPersianDigits(hovered.data.overdueEvents)}
                   </span>
                   <span>برنامه امروز: {toPersianDigits(hovered.data.todayEventsCount)}</span>
                 </div>
@@ -1048,7 +1048,7 @@ export function Operations3DScene({
                   <div>
                     <p className="text-slate-500">عقب‌افتاده</p>
                     <p className="font-bold text-rose-600 dark:text-rose-400">
-                      {toPersianDigits(selectedProject.overdueTasks)}
+                      {toPersianDigits(selectedProject.overdueEvents)}
                     </p>
                   </div>
                   <div>

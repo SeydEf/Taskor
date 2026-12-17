@@ -43,10 +43,10 @@ export const INVOICE_EXPORT_OPTIONS: SelectableFieldOption[] = [
 export const REPORT_EMPLOYEE_EXPORT_OPTIONS: SelectableFieldOption[] = [
   { key: "name", label: "نام نیرو", defaultSelected: true },
   { key: "isActive", label: "وضعیت", defaultSelected: true },
-  { key: "completedTasks", label: "تسک انجام‌شده", defaultSelected: true },
-  { key: "openTasks", label: "تسک باز", defaultSelected: true },
-  { key: "overdueTasks", label: "عقب‌افتاده", defaultSelected: true },
-  { key: "scheduledEvents", label: "تعداد برنامه‌ها", defaultSelected: true },
+  { key: "completedEvents", label: "برنامه انجام‌شده", defaultSelected: true },
+  { key: "openEvents", label: "برنامه باز", defaultSelected: true },
+  { key: "overdueEvents", label: "عقب‌افتاده", defaultSelected: true },
+  { key: "scheduledEvents", label: "کل برنامه‌ها (بازه)", defaultSelected: true },
   { key: "scheduledHours", label: "ساعات برنامه‌ریزی‌شده", defaultSelected: true },
 ];
 
@@ -55,10 +55,11 @@ export const REPORT_PROJECT_EXPORT_OPTIONS: SelectableFieldOption[] = [
   { key: "name", label: "نام پروژه", defaultSelected: true },
   { key: "clientName", label: "کارفرما", defaultSelected: false },
   { key: "status", label: "وضعیت", defaultSelected: true },
-  { key: "totalTasks", label: "کل تسک‌ها", defaultSelected: true },
-  { key: "completedTasks", label: "تکمیل‌شده", defaultSelected: true },
-  { key: "overdueTasks", label: "عقب‌افتاده", defaultSelected: true },
-  { key: "eventsInRange", label: "برنامه‌ها", defaultSelected: true },
+  { key: "totalEvents", label: "کل برنامه‌ها", defaultSelected: true },
+  { key: "completedEvents", label: "تکمیل‌شده", defaultSelected: true },
+  { key: "overdueEvents", label: "عقب‌افتاده", defaultSelected: true },
+  { key: "completionRate", label: "پیشرفت (٪)", defaultSelected: true },
+  { key: "eventsInRange", label: "برنامه‌ها (بازه)", defaultSelected: true },
   { key: "equipmentCount", label: "تجهیزات", defaultSelected: true },
   { key: "invoiceCount", label: "فاکتورها", defaultSelected: true },
 ];

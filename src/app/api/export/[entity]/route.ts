@@ -207,10 +207,11 @@ export async function GET(
         { key: "name", header: "نام پروژه", width: 24, getValue: (r) => r.name },
         { key: "clientName", header: "کارفرما", width: 18, getValue: (r) => r.clientName },
         { key: "status", header: "وضعیت", width: 16, getValue: (r) => PROJECT_STATUS_LABELS[r.status].label },
-        { key: "totalTasks", header: "کل تسک‌ها", width: 10, isNumeric: true, getValue: (r) => r.totalTasks },
-        { key: "completedTasks", header: "تکمیل‌شده", width: 10, isNumeric: true, getValue: (r) => r.completedTasks },
-        { key: "overdueTasks", header: "عقب‌افتاده", width: 10, isNumeric: true, getValue: (r) => r.overdueTasks },
-        { key: "eventsInRange", header: "برنامه‌ها", width: 10, isNumeric: true, getValue: (r) => r.eventsInRange },
+        { key: "totalEvents", header: "کل برنامه‌ها", width: 12, isNumeric: true, getValue: (r) => r.totalEvents },
+        { key: "completedEvents", header: "تکمیل‌شده", width: 10, isNumeric: true, getValue: (r) => r.completedEvents },
+        { key: "overdueEvents", header: "عقب‌افتاده", width: 10, isNumeric: true, getValue: (r) => r.overdueEvents },
+        { key: "completionRate", header: "پیشرفت (٪)", width: 10, isNumeric: true, getValue: (r) => r.completionRate },
+        { key: "eventsInRange", header: "برنامه‌ها (بازه)", width: 12, isNumeric: true, getValue: (r) => r.eventsInRange },
         { key: "equipmentCount", header: "تجهیزات", width: 10, isNumeric: true, getValue: (r) => r.equipmentCount },
         { key: "invoiceCount", header: "فاکتورها", width: 10, isNumeric: true, getValue: (r) => r.invoiceCount },
       ];
@@ -265,10 +266,10 @@ export async function GET(
     const allColumns: ExportColumn<Row>[] = [
       { key: "name", header: "نام نیرو", width: 22, getValue: (r) => r.name },
       { key: "isActive", header: "وضعیت", width: 12, getValue: (r) => (r.isActive ? "فعال" : "غیرفعال") },
-      { key: "completedTasks", header: "تسک انجام‌شده", width: 14, isNumeric: true, getValue: (r) => r.completedTasks },
-      { key: "openTasks", header: "تسک باز", width: 12, isNumeric: true, getValue: (r) => r.openTasks },
-      { key: "overdueTasks", header: "عقب‌افتاده", width: 12, isNumeric: true, getValue: (r) => r.overdueTasks },
-      { key: "scheduledEvents", header: "تعداد برنامه‌ها", width: 14, isNumeric: true, getValue: (r) => r.scheduledEvents },
+      { key: "completedEvents", header: "برنامه انجام‌شده", width: 14, isNumeric: true, getValue: (r) => r.completedEvents },
+      { key: "openEvents", header: "برنامه باز", width: 12, isNumeric: true, getValue: (r) => r.openEvents },
+      { key: "overdueEvents", header: "عقب‌افتاده", width: 12, isNumeric: true, getValue: (r) => r.overdueEvents },
+      { key: "scheduledEvents", header: "کل برنامه‌ها (بازه)", width: 14, isNumeric: true, getValue: (r) => r.scheduledEvents },
       { key: "scheduledHours", header: "ساعات برنامه‌ریزی‌شده", width: 18, isNumeric: true, getValue: (r) => r.scheduledHours },
     ];
     const columns = resolveSelectedColumns(

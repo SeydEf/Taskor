@@ -37,9 +37,9 @@ interface ReportsWorkspaceProps {
     id: string;
     name: string;
     isActive: boolean;
-    completedTasks: number;
-    overdueTasks: number;
-    openTasks: number;
+    completedEvents: number;
+    openEvents: number;
+    overdueEvents: number;
     scheduledEvents: number;
     scheduledHours: number;
   }[];
@@ -48,9 +48,10 @@ interface ReportsWorkspaceProps {
     code: string;
     name: string;
     status: ProjectStatus;
-    totalTasks: number;
-    completedTasks: number;
-    overdueTasks: number;
+    totalEvents: number;
+    completedEvents: number;
+    overdueEvents: number;
+    completionRate: number;
     eventsInRange: number;
     equipmentCount: number;
     invoiceCount: number;
@@ -119,14 +120,14 @@ export function ReportsWorkspace({
   const employeeChartData = employeeReports.slice(0, 12).map((e) => ({
     name: e.name,
     "ساعات برنامه‌ریزی‌شده": e.scheduledHours,
-    "تسک‌های انجام‌شده": e.completedTasks,
+    "برنامه‌های انجام‌شده": e.completedEvents,
   }));
 
   const projectChartData = projectReports.slice(0, 10).map((p) => ({
     name: p.code,
-    "انجام‌شده": p.completedTasks,
-    "عقب‌افتاده": p.overdueTasks,
-    "کل تسک‌ها": p.totalTasks,
+    "انجام‌شده": p.completedEvents,
+    "عقب‌افتاده": p.overdueEvents,
+    "کل برنامه‌ها": p.totalEvents,
   }));
 
   return (
@@ -209,7 +210,7 @@ export function ReportsWorkspace({
           {employeeChartData.length > 0 && (
             <Card className="p-4">
               <h2 className="text-sm font-bold mb-3">
-                نمودار ساعات برنامه‌ریزی‌شده و تسک‌های انجام‌شده نیروها
+                نمودار ساعات برنامه‌ریزی‌شده و برنامه‌های انجام‌شده نیروها
               </h2>
               <div className="h-72 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
@@ -224,7 +225,7 @@ export function ReportsWorkspace({
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
-                      dataKey="تسک‌های انجام‌شده"
+                      dataKey="برنامه‌های انجام‌شده"
                       fill="#10b981"
                       radius={[4, 4, 0, 0]}
                     />
@@ -239,10 +240,10 @@ export function ReportsWorkspace({
               <thead className="border-b border-slate-200 bg-slate-50/70 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/60">
                 <tr>
                   <th className="px-4 py-3 font-medium">نام نیرو</th>
-                  <th className="px-4 py-3 font-medium">تسک انجام‌شده (بازه)</th>
-                  <th className="px-4 py-3 font-medium">تسک باز</th>
+                  <th className="px-4 py-3 font-medium">برنامه انجام‌شده (بازه)</th>
+                  <th className="px-4 py-3 font-medium">برنامه باز / در جریان</th>
                   <th className="px-4 py-3 font-medium">عقب‌افتاده</th>
-                  <th className="px-4 py-3 font-medium">تعداد برنامه‌ها</th>
+                  <th className="px-4 py-3 font-medium">کل برنامه‌ها (بازه)</th>
                   <th className="px-4 py-3 font-medium">ساعات برنامه‌ریزی‌شده</th>
                 </tr>
               </thead>
@@ -250,10 +251,12 @@ export function ReportsWorkspace({
                 {employeeReports.map((e) => (
                   <tr key={e.id}>
                     <td className="px-4 py-3 font-semibold">{e.name}</td>
-                    <td className="px-4 py-3">{toPersianDigits(e.completedTasks)}</td>
-                    <td className="px-4 py-3">{toPersianDigits(e.openTasks)}</td>
+                    <td className="px-4 py-3 text-emerald-600 font-medium">
+                      {toPersianDigits(e.completedEvents)}
+                    </td>
+                    <td className="px-4 py-3">{toPersianDigits(e.openEvents)}</td>
                     <td className="px-4 py-3 text-rose-600">
-                      {toPersianDigits(e.overdueTasks)}
+                      {toPersianDigits(e.overdueEvents)}
                     </td>
                     <td className="px-4 py-3">{toPersianDigits(e.scheduledEvents)}</td>
                     <td className="px-4 py-3 font-semibold text-blue-600">
@@ -272,7 +275,7 @@ export function ReportsWorkspace({
           {projectChartData.length > 0 && (
             <Card className="p-4">
               <h2 className="text-sm font-bold mb-3">
-                وضعیت تسک‌های پروژه‌ها
+                وضعیت برنامه‌های اجرایی پروژه‌ها
               </h2>
               <div className="h-72 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
@@ -281,7 +284,7 @@ export function ReportsWorkspace({
                     <XAxis dataKey="name" fontSize={11} />
                     <YAxis fontSize={11} />
                     <Tooltip />
-                    <Bar dataKey="کل تسک‌ها" fill="#64748b" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="کل برنامه‌ها" fill="#64748b" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="انجام‌شده" fill="#10b981" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="عقب‌افتاده" fill="#ef4444" radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -297,9 +300,10 @@ export function ReportsWorkspace({
                   <th className="px-4 py-3 font-medium">کد</th>
                   <th className="px-4 py-3 font-medium">پروژه</th>
                   <th className="px-4 py-3 font-medium">وضعیت</th>
-                  <th className="px-4 py-3 font-medium">کل تسک‌ها</th>
-                  <th className="px-4 py-3 font-medium">انجام‌شده</th>
+                  <th className="px-4 py-3 font-medium">کل برنامه‌ها</th>
+                  <th className="px-4 py-3 font-medium">تکمیل‌شده</th>
                   <th className="px-4 py-3 font-medium">عقب‌افتاده</th>
+                  <th className="px-4 py-3 font-medium">پیشرفت</th>
                   <th className="px-4 py-3 font-medium">برنامه‌ها (بازه)</th>
                   <th className="px-4 py-3 font-medium">تجهیز / فاکتور</th>
                 </tr>
@@ -318,12 +322,15 @@ export function ReportsWorkspace({
                       <td className="px-4 py-3">
                         <Badge className={st.className}>{st.label}</Badge>
                       </td>
-                      <td className="px-4 py-3">{toPersianDigits(p.totalTasks)}</td>
+                      <td className="px-4 py-3">{toPersianDigits(p.totalEvents)}</td>
                       <td className="px-4 py-3 text-emerald-600">
-                        {toPersianDigits(p.completedTasks)}
+                        {toPersianDigits(p.completedEvents)}
                       </td>
                       <td className="px-4 py-3 text-rose-600">
-                        {toPersianDigits(p.overdueTasks)}
+                        {toPersianDigits(p.overdueEvents)}
+                      </td>
+                      <td className="px-4 py-3 font-semibold">
+                        {toPersianDigits(p.completionRate)}٪
                       </td>
                       <td className="px-4 py-3">{toPersianDigits(p.eventsInRange)}</td>
                       <td className="px-4 py-3 text-xs text-slate-500">

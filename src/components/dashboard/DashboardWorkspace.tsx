@@ -6,12 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Bell,
+  CalendarCheck2,
   CheckCircle2,
   Clock,
   FilterX,
   FolderKanban,
   Gauge,
-  KanbanSquare,
   Radio,
   ReceiptText,
   RefreshCw,
@@ -116,21 +116,19 @@ export function DashboardWorkspace({
 
   const kpis = [
     {
-      label: "تسک‌های باز / در جریان",
-      value: `${toPersianDigits(counts.openTaskCount)} / ${toPersianDigits(counts.inProgressTaskCount)}`,
-      sub: `${toPersianDigits(counts.completedInRangeCount)} تکمیل‌شده در دوره`,
-      href: data.inProgressStatusId
-        ? `/tasks?statusId=${data.inProgressStatusId}`
-        : "/tasks",
+      label: "برنامه‌های باز / در اجرا",
+      value: `${toPersianDigits(counts.openEventCount)} / ${toPersianDigits(counts.inProgressEventCount)}`,
+      sub: `${toPersianDigits(counts.completedInRangeCount)} انجام‌شده در دوره`,
+      href: "/daily?view=kanban",
       tone: "blue" as const,
-      icon: KanbanSquare,
+      icon: CalendarCheck2,
     },
     {
-      label: "تسک‌های عقب‌افتاده",
-      value: toPersianDigits(counts.overdueTaskCount),
-      sub: `${toPersianDigits(counts.approachingDeadlineCount)} نزدیک به سررسید`,
-      href: "/tasks?overdue=1",
-      tone: counts.overdueTaskCount > 0 ? ("rose" as const) : ("emerald" as const),
+      label: "برنامه‌های عقب‌افتاده",
+      value: toPersianDigits(counts.overdueEventCount),
+      sub: `${toPersianDigits(counts.approachingEventCount)} پیش‌رو تا ۳ روز`,
+      href: "/calendar",
+      tone: counts.overdueEventCount > 0 ? ("rose" as const) : ("emerald" as const),
       icon: AlertTriangle,
     },
     {
@@ -307,10 +305,10 @@ export function DashboardWorkspace({
             برنامه امروز
           </Link>
           <Link
-            href="/tasks"
+            href="/calendar"
             className="hidden sm:inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
           >
-            برد کانبان
+            تقویم شمسی
           </Link>
         </div>
       </div>

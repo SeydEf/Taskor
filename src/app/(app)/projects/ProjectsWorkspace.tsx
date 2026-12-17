@@ -84,7 +84,7 @@ export function ProjectsWorkspace({
             مدیریت پروژه‌ها
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            مرکز یکپارچه وظایف، برنامه‌ها، تجهیزات، فاکتورها و مستندات هر پروژه
+            مرکز یکپارچه برنامه‌های اجرایی، تجهیزات، فاکتورها و مستندات هر پروژه
           </p>
         </div>
         <Button
@@ -168,7 +168,7 @@ export function ProjectsWorkspace({
       {items.length === 0 ? (
         <EmptyState
           title="پروژه‌ای یافت نشد"
-          description="اولین پروژه شرکت را ثبت کنید تا تسک‌ها، برنامه‌ها، تجهیزات و فاکتورها به آن متصل شوند."
+          description="اولین پروژه شرکت را ثبت کنید تا برنامه‌های اجرایی، تجهیزات و فاکتورها به آن متصل شوند."
           action={
             <Button
               type="button"
@@ -229,8 +229,9 @@ export function ProjectsWorkspace({
                         {p.expectedEndDateLabel ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {toPersianDigits(p.counts.tasks)} تسک •{" "}
-                        {toPersianDigits(p.counts.scheduleEvents)} برنامه
+                        {toPersianDigits(p.counts.scheduleEvents)} برنامه •{" "}
+                        {toPersianDigits(p.counts.equipment)} تجهیز •{" "}
+                        {toPersianDigits(p.counts.invoices)} فاکتور
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">

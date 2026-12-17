@@ -62,30 +62,22 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
         where: { archivedAt: null },
         orderBy: [{ isActive: "desc" }, { firstName: "asc" }],
         include: {
-          taskAssignments: {
-            where: { task: { archivedAt: null } },
-            include: {
-              task: {
-                select: {
-                  id: true,
-                  deadline: true,
-                  completedAt: true,
-                  status: { select: { isCompleted: true } },
-                },
-              },
-            },
-          },
           eventAssignments: {
             where: {
               event: {
                 archivedAt: null,
                 status: { not: "CANCELLED" },
-                eventDate: { gte: startUtc, lte: endUtc },
               },
             },
             include: {
               event: {
-                select: { id: true, startAt: true, endAt: true },
+                select: {
+                  id: true,
+                  status: true,
+                  eventDate: true,
+                  startAt: true,
+                  endAt: true,
+                },
               },
             },
           },
@@ -95,23 +87,16 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
         where: { archivedAt: null },
         orderBy: { createdAt: "desc" },
         include: {
-          tasks: {
-            where: { archivedAt: null },
+          scheduleEvents: {
+            where: { archivedAt: null, status: { not: "CANCELLED" } },
             select: {
               id: true,
-              deadline: true,
-              completedAt: true,
-              status: { select: { isCompleted: true } },
+              status: true,
+              eventDate: true,
             },
           },
           _count: {
             select: {
-              scheduleEvents: {
-                where: {
-                  archivedAt: null,
-                  eventDate: { gte: startUtc, lte: endUtc },
-                },
-              },
               equipment: { where: { archivedAt: null } },
               invoices: { where: { archivedAt: null } },
             },
@@ -139,31 +124,33 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
     ]);
 
   const employeeReports = employees.map((emp) => {
-    const completedTasksInRange = emp.taskAssignments.filter(
-      (a) =>
-        a.task.status.isCompleted &&
-        a.task.completedAt &&
-        a.task.completedAt >= startUtc &&
-        a.task.completedAt <= endUtc
-    ).length;
-
-    const overdueTasks = emp.taskAssignments.filter(
-      (a) =>
-        !a.task.status.isCompleted &&
-        a.task.deadline &&
-        a.task.deadline < todayStart
-    ).length;
-
-    const openTasks = emp.taskAssignments.filter(
-      (a) => !a.task.status.isCompleted
-    ).length;
-
+    let completedEvents = 0;
+    let openEvents = 0;
+    let overdueEvents = 0;
+    let scheduledEvents = 0;
     const intervals: TimestampInterval[] = [];
+
     for (const ea of emp.eventAssignments) {
-      if (ea.event.startAt && ea.event.endAt) {
-        const s = Math.max(ea.event.startAt.getTime(), startUtc.getTime());
-        const e = Math.min(ea.event.endAt.getTime(), endUtc.getTime());
-        if (e > s) intervals.push({ startMs: s, endMs: e });
+      const ev = ea.event;
+      const inRange = ev.eventDate >= startUtc && ev.eventDate <= endUtc;
+
+      if (inRange) {
+        scheduledEvents += 1;
+        if (ev.status === "COMPLETED") {
+          completedEvents += 1;
+        }
+        if (ev.startAt && ev.endAt) {
+          const s = Math.max(ev.startAt.getTime(), startUtc.getTime());
+          const e = Math.min(ev.endAt.getTime(), endUtc.getTime());
+          if (e > s) intervals.push({ startMs: s, endMs: e });
+        }
+      }
+
+      if (ev.status === "PLANNED" || ev.status === "IN_PROGRESS") {
+        openEvents += 1;
+        if (ev.eventDate < todayStart) {
+          overdueEvents += 1;
+        }
       }
     }
 
@@ -171,20 +158,33 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
       id: emp.id,
       name: `${emp.firstName} ${emp.lastName}`,
       isActive: emp.isActive,
-      completedTasks: completedTasksInRange,
-      overdueTasks,
-      openTasks,
-      scheduledEvents: emp.eventAssignments.length,
+      completedEvents,
+      openEvents,
+      overdueEvents,
+      scheduledEvents,
       scheduledHours: sumMergedHours(intervals),
     };
   });
 
   const projectReports = projects.map((p) => {
-    const totalTasks = p.tasks.length;
-    const completedTasks = p.tasks.filter((t) => t.status.isCompleted).length;
-    const overdueTasks = p.tasks.filter(
-      (t) => !t.status.isCompleted && t.deadline && t.deadline < todayStart
-    ).length;
+    const totalEvents = p.scheduleEvents.length;
+    let completedEvents = 0;
+    let overdueEvents = 0;
+    let eventsInRange = 0;
+
+    for (const ev of p.scheduleEvents) {
+      if (ev.status === "COMPLETED") {
+        completedEvents += 1;
+      } else if (ev.eventDate < todayStart) {
+        overdueEvents += 1;
+      }
+      if (ev.eventDate >= startUtc && ev.eventDate <= endUtc) {
+        eventsInRange += 1;
+      }
+    }
+
+    const completionRate =
+      totalEvents > 0 ? Math.round((completedEvents / totalEvents) * 100) : 0;
 
     return {
       id: p.id,
@@ -192,10 +192,11 @@ export async function getReportsData(dateFrom?: string, dateTo?: string) {
       name: p.name,
       clientName: p.clientName,
       status: p.status,
-      totalTasks,
-      completedTasks,
-      overdueTasks,
-      eventsInRange: p._count.scheduleEvents,
+      totalEvents,
+      completedEvents,
+      overdueEvents,
+      completionRate,
+      eventsInRange,
       equipmentCount: p._count.equipment,
       invoiceCount: p._count.invoices,
     };

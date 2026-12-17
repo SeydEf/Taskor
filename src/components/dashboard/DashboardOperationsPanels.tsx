@@ -179,7 +179,7 @@ export function DashboardOperationsPanels({
           )}
         </Card>
 
-        {/* Urgent & Approaching Tasks */}
+        {/* Urgent, Overdue & Approaching ScheduleEvents */}
         <Card className="p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -188,68 +188,66 @@ export function DashboardOperationsPanels({
               </div>
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  تسک‌های فوری و نزدیک به سررسید
+                  برنامه‌های فوری، عقب‌افتاده و پیش‌رو
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {toPersianDigits(data.counts.overdueTaskCount)} عقب‌افتاده •{" "}
-                  {toPersianDigits(data.counts.approachingDeadlineCount)} تا ۳ روز آینده
+                  {toPersianDigits(data.counts.overdueEventCount)} عقب‌افتاده •{" "}
+                  {toPersianDigits(data.counts.approachingEventCount)} تا ۳ روز آینده
                 </p>
               </div>
             </div>
             <Link
-              href="/tasks"
+              href="/calendar"
               className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
-              همه تسک‌ها
+              همه برنامه‌ها
             </Link>
           </div>
 
-          {data.urgentTasks.length === 0 ? (
+          {data.urgentEvents.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-400">
-              تسک فوری یا نزدیک به سررسید وجود ندارد.
+              برنامه فوری، عقب‌افتاده یا پیش‌رو وجود ندارد.
             </p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.urgentTasks.map((t) => {
-                const pr = PRIORITY_LABELS[t.priority];
+              {data.urgentEvents.map((ev) => {
+                const pr = PRIORITY_LABELS[ev.priority];
                 return (
                   <li
-                    key={t.id}
+                    key={ev.id}
                     className="py-2.5 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <Link
-                        href={`/tasks/${t.id}`}
+                        href={`/schedule/${ev.id}`}
                         className="font-semibold text-sm text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 block truncate"
                       >
-                        {t.title}
+                        {ev.title}
                       </Link>
                       <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                        <span>{t.projectName}</span>
+                        <span>{ev.projectName ?? "عمومی / بدون پروژه"}</span>
                         <span>•</span>
                         <span className="inline-flex items-center gap-1">
                           <span
                             className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: t.statusColor }}
+                            style={{ backgroundColor: ev.statusColor }}
                           />
-                          {t.statusName}
+                          {ev.statusName}
                         </span>
                       </div>
                     </div>
                     <div className="shrink-0 flex flex-col items-end gap-1">
                       <Badge className={pr.className}>{pr.label}</Badge>
-                      {t.deadlineJalali && (
-                        <span
-                          className={
-                            t.isOverdue
-                              ? "text-rose-600 dark:text-rose-400 font-bold"
-                              : "text-slate-400"
-                          }
-                        >
-                          {t.isOverdue ? "تأخیر: " : ""}
-                          {t.deadlineJalali}
-                        </span>
-                      )}
+                      <span
+                        className={
+                          ev.isOverdue
+                            ? "text-rose-600 dark:text-rose-400 font-bold"
+                            : "text-slate-400"
+                        }
+                      >
+                        {ev.isOverdue ? "تأخیر: " : ""}
+                        {ev.eventDateJalali}
+                      </span>
                     </div>
                   </li>
                 );

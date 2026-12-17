@@ -24,7 +24,7 @@ export interface EmployeeWeeklyCapacityRow {
     workEndMin: number;
     workingDays: number[];
   };
-  openTasksCount: number;
+  openEventsCount: number;
   todayEventsCount: number;
   upcomingEventsCount: number;
   weeklyCapacityMinutes: number;
@@ -96,7 +96,7 @@ export async function getWeeklyCapacityMatrix(
     };
   }
 
-  const [weekEvents, taskCounts, todayEventCounts, upcomingEventCounts] =
+  const [weekEvents, openEventCounts, todayEventCounts, upcomingEventCounts] =
     await Promise.all([
       db.scheduleEvent.findMany({
         where: {
@@ -121,11 +121,14 @@ export async function getWeeklyCapacityMatrix(
           },
         },
       }),
-      db.taskAssignee.groupBy({
+      db.eventAssignee.groupBy({
         by: ["employeeId"],
         where: {
           employeeId: { in: employeeIds },
-          task: { archivedAt: null, status: { isCompleted: false } },
+          event: {
+            archivedAt: null,
+            status: { in: ["PLANNED", "IN_PROGRESS"] },
+          },
         },
         _count: { _all: true },
       }),
@@ -155,8 +158,8 @@ export async function getWeeklyCapacityMatrix(
       }),
     ]);
 
-  const openTaskMap = new Map(
-    taskCounts.map((r) => [r.employeeId, r._count._all])
+  const openEventMap = new Map(
+    openEventCounts.map((r) => [r.employeeId, r._count._all])
   );
   const todayCountMap = new Map(
     todayEventCounts.map((r) => [r.employeeId, r._count._all])
@@ -208,7 +211,7 @@ export async function getWeeklyCapacityMatrix(
 
     return {
       employee: emp,
-      openTasksCount: openTaskMap.get(emp.id) ?? 0,
+      openEventsCount: openEventMap.get(emp.id) ?? 0,
       todayEventsCount: todayCountMap.get(emp.id) ?? 0,
       upcomingEventsCount: upcomingCountMap.get(emp.id) ?? 0,
       weeklyCapacityMinutes,

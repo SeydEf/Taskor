@@ -46,14 +46,17 @@ export function DashboardCharts({
   selectedProjectId,
   onSelectProject,
 }: DashboardChartsProps) {
-  const velocityData = data.taskVelocity.map((p) => ({
+  const velocityData = data.scheduleVelocity.map((p) => ({
     label: toPersianDigits(p.label),
-    ایجادشده: p.created,
-    تکمیل‌شده: p.completed,
+    برنامه‌ریزی‌شده: p.scheduled,
+    انجام‌شده: p.completed,
   }));
 
-  const totalCreatedInPeriod = data.taskVelocity.reduce((s, d) => s + d.created, 0);
-  const totalCompletedInPeriod = data.taskVelocity.reduce(
+  const totalScheduledInPeriod = data.scheduleVelocity.reduce(
+    (s, d) => s + d.scheduled,
+    0
+  );
+  const totalCompletedInPeriod = data.scheduleVelocity.reduce(
     (s, d) => s + d.completed,
     0
   );
@@ -99,23 +102,23 @@ export function DashboardCharts({
               </div>
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  روند بهره‌وری و تکمیل تسک‌ها
+                  روند بهره‌وری و اجرای برنامه‌های اجرایی
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مقایسه تسک‌های ایجادشده (خط‌چین) و تکمیل‌شده در {RANGE_LABELS[data.range]}
+                  مقایسه کل برنامه‌ها (خط‌چین) و برنامه‌های انجام‌شده در {RANGE_LABELS[data.range]}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3 text-xs">
               <div className="rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">ایجادشده: </span>
+                <span className="text-slate-500 dark:text-slate-400">برنامه‌ریزی‌شده: </span>
                 <strong className="text-blue-600 dark:text-blue-400">
-                  {toPersianDigits(totalCreatedInPeriod)}
+                  {toPersianDigits(totalScheduledInPeriod)}
                 </strong>
               </div>
               <div className="rounded-lg bg-emerald-50 px-2.5 py-1 dark:bg-emerald-500/15">
-                <span className="text-slate-500 dark:text-slate-300">تکمیل‌شده: </span>
+                <span className="text-slate-500 dark:text-slate-300">انجام‌شده: </span>
                 <strong className="text-emerald-600 dark:text-emerald-400">
                   {toPersianDigits(totalCompletedInPeriod)}
                 </strong>
@@ -170,7 +173,7 @@ export function DashboardCharts({
                 />
                 <Area
                   type="monotone"
-                  dataKey="ایجادشده"
+                  dataKey="برنامه‌ریزی‌شده"
                   stroke="#3b82f6"
                   strokeWidth={2}
                   strokeDasharray="5 4"
@@ -178,7 +181,7 @@ export function DashboardCharts({
                 />
                 <Area
                   type="monotone"
-                  dataKey="تکمیل‌شده"
+                  dataKey="انجام‌شده"
                   stroke="#10b981"
                   strokeWidth={2.5}
                   fill="url(#completedGrad)"
@@ -187,13 +190,13 @@ export function DashboardCharts({
             </ResponsiveContainer>
           </div>
 
-          {/* Task Status & Priority Compact Distribution */}
+          {/* ScheduleEvent Status Compact Distribution */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-1.5">
-              {data.taskStatusBreakdown.map((st) => (
+              {data.scheduleStatusBreakdown.map((st) => (
                 <Link
-                  key={st.id}
-                  href={`/tasks?statusId=${st.id}`}
+                  key={st.status}
+                  href="/daily?view=kanban"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2 py-1 hover:border-blue-300 dark:border-slate-800 dark:bg-slate-800/60"
                 >
                   <span
@@ -208,10 +211,10 @@ export function DashboardCharts({
               ))}
             </div>
             <Link
-              href="/tasks"
+              href="/calendar"
               className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
-              <span>برد کانبان</span>
+              <span>تقویم برنامه‌ها</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -621,7 +624,7 @@ export function DashboardCharts({
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   <th className="py-2.5 pe-3 font-semibold">پروژه</th>
                   <th className="py-2.5 px-3 font-semibold">وضعیت</th>
-                  <th className="py-2.5 px-3 font-semibold min-w-[140px]">پیشرفت تسک‌ها</th>
+                  <th className="py-2.5 px-3 font-semibold min-w-[140px]">پیشرفت برنامه‌ها</th>
                   <th className="py-2.5 px-3 font-semibold text-center">عقب‌افتاده</th>
                   <th className="py-2.5 px-3 font-semibold text-center">برنامه امروز</th>
                   <th className="py-2.5 px-3 font-semibold text-center">تجهیز (تعمیر)</th>
@@ -673,20 +676,20 @@ export function DashboardCharts({
                           </span>
                         </div>
                         <p className="mt-0.5 text-[10px] text-slate-400">
-                          {toPersianDigits(proj.completedTasks)} از{" "}
-                          {toPersianDigits(proj.totalTasks)} تسک
+                          {toPersianDigits(proj.completedEvents)} از{" "}
+                          {toPersianDigits(proj.totalEvents)} برنامه
                         </p>
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <span
                           className={cn(
                             "font-bold",
-                            proj.overdueTasks > 0
+                            proj.overdueEvents > 0
                               ? "text-rose-600 dark:text-rose-400"
                               : "text-slate-400"
                           )}
                         >
-                          {toPersianDigits(proj.overdueTasks)}
+                          {toPersianDigits(proj.overdueEvents)}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center font-medium text-cyan-600 dark:text-cyan-400">

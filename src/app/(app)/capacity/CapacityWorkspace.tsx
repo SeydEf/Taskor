@@ -331,7 +331,7 @@ export function CapacityWorkspace({
 
                       <div className="flex flex-wrap gap-1">
                         <Badge className="text-[10px]">
-                          تسک باز: {toPersianDigits(row.openTasksCount)}
+                          برنامه باز: {toPersianDigits(row.openEventsCount)}
                         </Badge>
                         <Badge className="text-[10px]">
                           امروز: {toPersianDigits(row.todayEventsCount)}
@@ -439,7 +439,7 @@ export function CapacityWorkspace({
                   </div>
                   <div className="flex flex-wrap gap-1">
                     <Badge className="text-[11px]">
-                      تسک باز: {toPersianDigits(row.openTasksCount)}
+                      برنامه باز: {toPersianDigits(row.openEventsCount)}
                     </Badge>
                     {row.conflictDaysCount > 0 && (
                       <Badge className="text-[11px] bg-rose-100 text-rose-700">

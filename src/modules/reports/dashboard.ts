@@ -19,6 +19,7 @@ import {
   EQUIPMENT_STATUS_LABELS,
   INVOICE_STATUS_LABELS,
   PRIORITY_LABELS,
+  SCHEDULE_STATUS_LABELS,
 } from "@/lib/labels";
 import { getWeeklyCapacityMatrix } from "@/modules/capacity/service";
 import { findConflictsInMemory } from "@/modules/capacity/overlap";
@@ -38,7 +39,7 @@ export interface DashboardAlert {
 }
 
 export interface PipelineStationMetric {
-  key: "tasks" | "schedule" | "equipment" | "invoices";
+  key: "schedule_all" | "schedule" | "equipment" | "invoices";
   label: string;
   subtitle: string;
   total: number;
@@ -56,11 +57,11 @@ export interface ProjectHealthItem {
   clientName: string;
   status: ProjectStatus;
   priority: Priority;
-  totalTasks: number;
-  completedTasks: number;
-  inProgressTasks: number;
-  openTasks: number;
-  overdueTasks: number;
+  totalEvents: number;
+  completedEvents: number;
+  inProgressEvents: number;
+  openEvents: number;
+  overdueEvents: number;
   completionRate: number;
   todayEventsCount: number;
   equipmentCount: number;
@@ -71,10 +72,10 @@ export interface ProjectHealthItem {
   healthScore: number;
 }
 
-export interface TaskVelocityPoint {
+export interface ScheduleVelocityPoint {
   dateKey: string;
   label: string;
-  created: number;
+  scheduled: number;
   completed: number;
 }
 
@@ -85,7 +86,7 @@ export interface TeamMemberCapacityItem {
   utilizationPercent: number;
   scheduledHours: number;
   capacityHours: number;
-  openTasksCount: number;
+  openEventsCount: number;
   todayEventsCount: number;
   conflictDaysCount: number;
 }
@@ -129,16 +130,17 @@ export interface DashboardTodayEvent {
   assignees: { id: string; name: string }[];
 }
 
-export interface DashboardUrgentTask {
+export interface DashboardUrgentEvent {
   id: string;
   title: string;
   priority: Priority;
-  projectId: string;
-  projectName: string;
-  projectCode: string;
+  projectId: string | null;
+  projectName: string | null;
+  projectCode: string | null;
+  status: ScheduleStatus;
   statusName: string;
   statusColor: string;
-  deadlineJalali: string | null;
+  eventDateJalali: string;
   isOverdue: boolean;
 }
 
@@ -161,13 +163,12 @@ export interface DashboardPayload {
   todayJalali: string;
   threeDaysJalali: string;
   generatedAtIso: string;
-  inProgressStatusId: string;
   counts: {
-    openTaskCount: number;
-    inProgressTaskCount: number;
+    openEventCount: number;
+    inProgressEventCount: number;
     completedInRangeCount: number;
-    overdueTaskCount: number;
-    approachingDeadlineCount: number;
+    overdueEventCount: number;
+    approachingEventCount: number;
     todayEventCount: number;
     engagedTodayCount: number;
     conflictTodayCount: number;
@@ -185,15 +186,15 @@ export interface DashboardPayload {
   liveAlerts: DashboardAlert[];
   pipelineStations: PipelineStationMetric[];
   projectHealth: ProjectHealthItem[];
-  taskVelocity: TaskVelocityPoint[];
-  taskStatusBreakdown: {
-    id: string;
+  scheduleVelocity: ScheduleVelocityPoint[];
+  scheduleStatusBreakdown: {
+    status: ScheduleStatus;
     name: string;
     color: string;
     isCompleted: boolean;
     count: number;
   }[];
-  taskPriorityBreakdown: {
+  schedulePriorityBreakdown: {
     priority: Priority;
     label: string;
     count: number;
@@ -219,9 +220,27 @@ export interface DashboardPayload {
     handedAmount: string;
   };
   todayEvents: DashboardTodayEvent[];
-  urgentTasks: DashboardUrgentTask[];
+  urgentEvents: DashboardUrgentEvent[];
   recentLogs: DashboardActivityLog[];
 }
+
+const SCHEDULE_STATUS_ORDER: {
+  status: ScheduleStatus;
+  color: string;
+  isCompleted: boolean;
+}[] = [
+  { status: "PLANNED", color: "#3b82f6", isCompleted: false },
+  { status: "IN_PROGRESS", color: "#f59e0b", isCompleted: false },
+  { status: "COMPLETED", color: "#10b981", isCompleted: true },
+  { status: "CANCELLED", color: "#94a3b8", isCompleted: false },
+];
+
+const SCHEDULE_STATUS_COLOR_MAP: Record<ScheduleStatus, string> = {
+  PLANNED: "#3b82f6",
+  IN_PROGRESS: "#f59e0b",
+  COMPLETED: "#10b981",
+  CANCELLED: "#94a3b8",
+};
 
 const EQUIPMENT_PIPELINE_ORDER: EquipmentStatus[] = [
   "REGISTERED",
@@ -291,15 +310,12 @@ export async function getDashboardData(
   const threeDaysJalali = formatJalaliAscii(deadlineSoonEnd);
   const todayLabel = formatJalaliWeekday(now);
 
-  const taskProjectFilter = selectedProjectId ? { projectId: selectedProjectId } : {};
   const optionalProjectFilter = selectedProjectId
     ? { projectId: selectedProjectId }
     : {};
 
   const [
-    inProgressStatus,
-    taskStatuses,
-    allTasks,
+    allEvents,
     todayEventsRaw,
     allProjects,
     allEquipment,
@@ -308,29 +324,16 @@ export async function getDashboardData(
     recentLogsRaw,
     capacityMatrix,
   ] = await Promise.all([
-    db.taskStatus.findUnique({
-      where: { slug: "IN_PROGRESS" },
-      select: { id: true },
-    }),
-    db.taskStatus.findMany({
-      orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, color: true, isCompleted: true },
-    }),
-    db.task.findMany({
-      where: { archivedAt: null, ...taskProjectFilter },
+    db.scheduleEvent.findMany({
+      where: { archivedAt: null, ...optionalProjectFilter },
       select: {
         id: true,
         title: true,
-        projectId: true,
-        statusId: true,
+        status: true,
         priority: true,
-        deadline: true,
-        completedAt: true,
-        createdAt: true,
+        eventDate: true,
+        projectId: true,
         project: { select: { id: true, code: true, name: true } },
-        status: {
-          select: { id: true, name: true, color: true, isCompleted: true },
-        },
       },
     }),
     db.scheduleEvent.findMany({
@@ -360,22 +363,16 @@ export async function getDashboardData(
         clientName: true,
         status: true,
         priority: true,
-        tasks: {
-          where: { archivedAt: null },
-          select: {
-            id: true,
-            statusId: true,
-            deadline: true,
-            status: { select: { isCompleted: true } },
-          },
-        },
         scheduleEvents: {
           where: {
             archivedAt: null,
             status: { not: "CANCELLED" },
-            eventDate: { gte: todayStart, lte: todayEnd },
           },
-          select: { id: true },
+          select: {
+            id: true,
+            status: true,
+            eventDate: true,
+          },
         },
         equipment: {
           where: { archivedAt: null },
@@ -420,16 +417,14 @@ export async function getDashboardData(
     getWeeklyCapacityMatrix(),
   ]);
 
-  const inProgressStatusId = inProgressStatus?.id ?? "";
-
-  // Task KPIs and breakdowns
-  let openTaskCount = 0;
-  let inProgressTaskCount = 0;
+  // ScheduleEvent KPIs and breakdowns
+  let openEventCount = 0;
+  let inProgressEventCount = 0;
   let completedInRangeCount = 0;
-  let overdueTaskCount = 0;
-  let approachingDeadlineCount = 0;
+  let overdueEventCount = 0;
+  let approachingEventCount = 0;
 
-  const statusCountMap = new Map<string, number>();
+  const statusCountMap = new Map<ScheduleStatus, number>();
   const priorityCountMap = new Map<Priority, number>([
     ["URGENT", 0],
     ["HIGH", 0],
@@ -437,36 +432,33 @@ export async function getDashboardData(
     ["LOW", 0],
   ]);
 
-  for (const t of allTasks) {
-    statusCountMap.set(t.statusId, (statusCountMap.get(t.statusId) ?? 0) + 1);
-    if (!t.status.isCompleted) {
-      openTaskCount += 1;
+  for (const ev of allEvents) {
+    statusCountMap.set(ev.status, (statusCountMap.get(ev.status) ?? 0) + 1);
+
+    if (ev.status === "PLANNED" || ev.status === "IN_PROGRESS") {
+      openEventCount += 1;
       priorityCountMap.set(
-        t.priority,
-        (priorityCountMap.get(t.priority) ?? 0) + 1
+        ev.priority,
+        (priorityCountMap.get(ev.priority) ?? 0) + 1
       );
-      if (t.statusId === inProgressStatusId) {
-        inProgressTaskCount += 1;
+      if (ev.status === "IN_PROGRESS") {
+        inProgressEventCount += 1;
       }
-      if (t.deadline && t.deadline < todayStart) {
-        overdueTaskCount += 1;
-      } else if (
-        t.deadline &&
-        t.deadline >= todayStart &&
-        t.deadline <= deadlineSoonEnd
-      ) {
-        approachingDeadlineCount += 1;
+      if (ev.eventDate < todayStart) {
+        overdueEventCount += 1;
+      } else if (ev.eventDate >= todayStart && ev.eventDate <= deadlineSoonEnd) {
+        approachingEventCount += 1;
       }
     } else if (
-      t.completedAt &&
-      t.completedAt >= rangeStart &&
-      t.completedAt <= todayEnd
+      ev.status === "COMPLETED" &&
+      ev.eventDate >= rangeStart &&
+      ev.eventDate <= todayEnd
     ) {
       completedInRangeCount += 1;
     }
   }
 
-  // Task Velocity time series across selected range
+  // Schedule Velocity time series across selected range (by eventDate)
   const bucketCount = range === "7d" ? 7 : range === "30d" ? 15 : 18;
   const stepDays = range === "7d" ? 1 : range === "30d" ? 2 : 5;
   const velocityBuckets: {
@@ -474,7 +466,7 @@ export async function getDashboardData(
     endMs: number;
     dateKey: string;
     label: string;
-    created: number;
+    scheduled: number;
     completed: number;
   }[] = [];
 
@@ -488,52 +480,47 @@ export async function getDashboardData(
       endMs: end.getTime(),
       dateKey: formatJalaliAscii(bucketEndDay),
       label: formatJalaliDate(bucketEndDay, "MM/dd"),
-      created: 0,
+      scheduled: 0,
       completed: 0,
     });
   }
 
-  for (const t of allTasks) {
-    const createdMs = t.createdAt.getTime();
+  for (const ev of allEvents) {
+    if (ev.status === "CANCELLED") continue;
+    const evMs = ev.eventDate.getTime();
     for (const b of velocityBuckets) {
-      if (createdMs >= b.startMs && createdMs <= b.endMs) {
-        b.created += 1;
-        break;
-      }
-    }
-    if (t.completedAt) {
-      const compMs = t.completedAt.getTime();
-      for (const b of velocityBuckets) {
-        if (compMs >= b.startMs && compMs <= b.endMs) {
+      if (evMs >= b.startMs && evMs <= b.endMs) {
+        b.scheduled += 1;
+        if (ev.status === "COMPLETED") {
           b.completed += 1;
-          break;
         }
+        break;
       }
     }
   }
 
-  const taskVelocity: TaskVelocityPoint[] = velocityBuckets.map((b) => ({
+  const scheduleVelocity: ScheduleVelocityPoint[] = velocityBuckets.map((b) => ({
     dateKey: b.dateKey,
     label: b.label,
-    created: b.created,
+    scheduled: b.scheduled,
     completed: b.completed,
   }));
 
-  const taskStatusBreakdown = taskStatuses.map((s) => ({
-    id: s.id,
-    name: s.name,
-    color: s.color,
-    isCompleted: s.isCompleted,
-    count: statusCountMap.get(s.id) ?? 0,
+  const scheduleStatusBreakdown = SCHEDULE_STATUS_ORDER.map((item) => ({
+    status: item.status,
+    name: SCHEDULE_STATUS_LABELS[item.status].label,
+    color: item.color,
+    isCompleted: item.isCompleted,
+    count: statusCountMap.get(item.status) ?? 0,
   }));
 
-  const taskPriorityBreakdown = (["URGENT", "HIGH", "MEDIUM", "LOW"] as Priority[]).map(
-    (p) => ({
-      priority: p,
-      label: PRIORITY_LABELS[p].label,
-      count: priorityCountMap.get(p) ?? 0,
-    })
-  );
+  const schedulePriorityBreakdown = (
+    ["URGENT", "HIGH", "MEDIUM", "LOW"] as Priority[]
+  ).map((p) => ({
+    priority: p,
+    label: PRIORITY_LABELS[p].label,
+    count: priorityCountMap.get(p) ?? 0,
+  }));
 
   // Today's events & conflicts
   const engagedEmployeeIds = new Set<string>();
@@ -583,38 +570,38 @@ export async function getDashboardData(
     })),
   }));
 
-  // Urgent tasks
+  // Urgent / overdue / approaching ScheduleEvents
   const priorityOrder: Record<Priority, number> = {
     URGENT: 0,
     HIGH: 1,
     MEDIUM: 2,
     LOW: 3,
   };
-  const urgentTasks: DashboardUrgentTask[] = allTasks
+  const urgentEvents: DashboardUrgentEvent[] = allEvents
     .filter(
-      (t) =>
-        !t.status.isCompleted &&
-        (t.priority === "URGENT" ||
-          (t.deadline !== null && t.deadline <= deadlineSoonEnd))
+      (ev) =>
+        (ev.status === "PLANNED" || ev.status === "IN_PROGRESS") &&
+        (ev.priority === "URGENT" || ev.eventDate <= deadlineSoonEnd)
     )
     .sort((a, b) => {
-      const aTime = a.deadline ? a.deadline.getTime() : Number.MAX_SAFE_INTEGER;
-      const bTime = b.deadline ? b.deadline.getTime() : Number.MAX_SAFE_INTEGER;
+      const aTime = a.eventDate.getTime();
+      const bTime = b.eventDate.getTime();
       if (aTime !== bTime) return aTime - bTime;
       return priorityOrder[a.priority] - priorityOrder[b.priority];
     })
     .slice(0, 10)
-    .map((t) => ({
-      id: t.id,
-      title: t.title,
-      priority: t.priority,
-      projectId: t.project.id,
-      projectName: t.project.name,
-      projectCode: t.project.code,
-      statusName: t.status.name,
-      statusColor: t.status.color,
-      deadlineJalali: t.deadline ? formatJalaliDate(t.deadline) : null,
-      isOverdue: Boolean(t.deadline && t.deadline < todayStart),
+    .map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      priority: ev.priority,
+      projectId: ev.project?.id ?? null,
+      projectName: ev.project?.name ?? null,
+      projectCode: ev.project?.code ?? null,
+      status: ev.status,
+      statusName: SCHEDULE_STATUS_LABELS[ev.status].label,
+      statusColor: SCHEDULE_STATUS_COLOR_MAP[ev.status],
+      eventDateJalali: formatJalaliDate(ev.eventDate),
+      isOverdue: ev.eventDate < todayStart,
     }));
 
   // Equipment funnel
@@ -735,23 +722,28 @@ export async function getDashboardData(
     amountMillions: Math.round((Number(b.amount) / 1_000_000) * 10) / 10,
   }));
 
-  // Project Health Matrix (for 3D Isometric Towers + Matrix)
+  // Project Health Matrix (ScheduleEvent-centric, synced with 3D Isometric Towers)
   const projectHealth: ProjectHealthItem[] = allProjects.map((p) => {
-    const totalTasks = p.tasks.length;
-    let completedTasks = 0;
-    let inProgressTasks = 0;
-    let overdueTasks = 0;
-    for (const t of p.tasks) {
-      if (t.status.isCompleted) {
-        completedTasks += 1;
+    const totalEvents = p.scheduleEvents.length;
+    let completedEvents = 0;
+    let inProgressEvents = 0;
+    let overdueEvents = 0;
+    let todayCount = 0;
+
+    for (const ev of p.scheduleEvents) {
+      if (ev.eventDate >= todayStart && ev.eventDate <= todayEnd) {
+        todayCount += 1;
+      }
+      if (ev.status === "COMPLETED") {
+        completedEvents += 1;
       } else {
-        if (t.statusId === inProgressStatusId) inProgressTasks += 1;
-        if (t.deadline && t.deadline < todayStart) overdueTasks += 1;
+        if (ev.status === "IN_PROGRESS") inProgressEvents += 1;
+        if (ev.eventDate < todayStart) overdueEvents += 1;
       }
     }
-    const openTasks = totalTasks - completedTasks;
+    const openEvents = totalEvents - completedEvents;
     const completionRate =
-      totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+      totalEvents > 0 ? Math.round((completedEvents / totalEvents) * 100) : 0;
 
     let inRepairEq = 0;
     for (const eq of p.equipment) {
@@ -767,10 +759,10 @@ export async function getDashboardData(
       if (PENDING_INVOICE_STATUSES.has(inv.status)) pendingInv += 1;
     }
 
-    const overdueRatio = openTasks > 0 ? overdueTasks / openTasks : 0;
+    const overdueRatio = openEvents > 0 ? overdueEvents / openEvents : 0;
     const repairPenalty = inRepairEq * 5;
     const projectScore = clampScore(
-      100 - overdueRatio * 55 - Math.min(25, overdueTasks * 6) - repairPenalty
+      100 - overdueRatio * 55 - Math.min(25, overdueEvents * 6) - repairPenalty
     );
 
     return {
@@ -780,13 +772,13 @@ export async function getDashboardData(
       clientName: p.clientName,
       status: p.status,
       priority: p.priority,
-      totalTasks,
-      completedTasks,
-      inProgressTasks,
-      openTasks,
-      overdueTasks,
+      totalEvents,
+      completedEvents,
+      inProgressEvents,
+      openEvents,
+      overdueEvents,
       completionRate,
-      todayEventsCount: p.scheduleEvents.length,
+      todayEventsCount: todayCount,
       equipmentCount: p.equipment.length,
       inRepairEquipmentCount: inRepairEq,
       invoiceCount: p.invoices.length,
@@ -808,7 +800,7 @@ export async function getDashboardData(
     utilizationPercent: r.utilizationPercent,
     scheduledHours: Math.round((r.weeklyScheduledMinutes / 60) * 10) / 10,
     capacityHours: Math.round((r.weeklyCapacityMinutes / 60) * 10) / 10,
-    openTasksCount: r.openTasksCount,
+    openEventsCount: r.openEventsCount,
     todayEventsCount: r.todayEventsCount,
     conflictDaysCount: r.conflictDaysCount,
   }));
@@ -826,10 +818,10 @@ export async function getDashboardData(
       : 0;
 
   // Overall Health Score + 4 Operations Pipeline Stations
-  const taskHealth = clampScore(
-    100 - (openTaskCount > 0 ? (overdueTaskCount / openTaskCount) * 65 : 0)
+  const schedulePipelineHealth = clampScore(
+    100 - (openEventCount > 0 ? (overdueEventCount / openEventCount) * 65 : 0)
   );
-  const scheduleHealth = clampScore(
+  const scheduleTodayHealth = clampScore(
     100 - conflictingEventIds.size * 20
   );
   const activeEqCount = allEquipment.filter(
@@ -846,22 +838,22 @@ export async function getDashboardData(
   );
 
   const healthScore = clampScore(
-    (taskHealth * 0.35 +
-      scheduleHealth * 0.25 +
+    schedulePipelineHealth * 0.35 +
+      scheduleTodayHealth * 0.25 +
       equipmentHealth * 0.2 +
-      invoiceHealth * 0.2)
+      invoiceHealth * 0.2
   );
 
   const pipelineStations: PipelineStationMetric[] = [
     {
-      key: "tasks",
-      label: "وظایف و تسک‌ها",
-      subtitle: `${openTaskCount} باز • ${inProgressTaskCount} در جریان`,
-      total: openTaskCount,
-      bottleneckCount: overdueTaskCount,
-      bottleneckLabel: `${overdueTaskCount} عقب‌افتاده`,
-      healthScore: taskHealth,
-      href: "/tasks",
+      key: "schedule_all",
+      label: "برنامه‌های اجرایی",
+      subtitle: `${openEventCount} باز • ${inProgressEventCount} در حال اجرا`,
+      total: openEventCount,
+      bottleneckCount: overdueEventCount,
+      bottleneckLabel: `${overdueEventCount} عقب‌افتاده`,
+      healthScore: schedulePipelineHealth,
+      href: "/calendar",
       accentHex: "#3b82f6",
     },
     {
@@ -871,7 +863,7 @@ export async function getDashboardData(
       total: todayEventsRaw.length,
       bottleneckCount: conflictingEventIds.size,
       bottleneckLabel: `${conflictingEventIds.size} تداخل زمانی`,
-      healthScore: scheduleHealth,
+      healthScore: scheduleTodayHealth,
       href: "/daily",
       accentHex: "#06b6d4",
     },
@@ -909,20 +901,20 @@ export async function getDashboardData(
       href: "/daily",
     });
   }
-  if (overdueTaskCount > 0) {
+  if (overdueEventCount > 0) {
     liveAlerts.push({
       id: "overdue",
       severity: "critical",
-      text: `${overdueTaskCount} تسک عقب‌افتاده از سررسید`,
-      href: "/tasks?overdue=1",
+      text: `${overdueEventCount} برنامه اجرایی عقب‌افتاده از تاریخ اجرا`,
+      href: "/calendar",
     });
   }
-  if (approachingDeadlineCount > 0) {
+  if (approachingEventCount > 0) {
     liveAlerts.push({
       id: "deadline-soon",
       severity: "warning",
-      text: `${approachingDeadlineCount} تسک نزدیک به سررسید (تا ۳ روز آینده)`,
-      href: `/tasks?deadlineFrom=${todayJalali}&deadlineTo=${threeDaysJalali}`,
+      text: `${approachingEventCount} برنامه اجرایی پیش‌رو در ۳ روز آینده`,
+      href: "/calendar",
     });
   }
   if (waitingPartsEquipmentCount > 0) {
@@ -969,13 +961,12 @@ export async function getDashboardData(
     todayJalali,
     threeDaysJalali,
     generatedAtIso: now.toISOString(),
-    inProgressStatusId,
     counts: {
-      openTaskCount,
-      inProgressTaskCount,
+      openEventCount,
+      inProgressEventCount,
       completedInRangeCount,
-      overdueTaskCount,
-      approachingDeadlineCount,
+      overdueEventCount,
+      approachingEventCount,
       todayEventCount: todayEventsRaw.length,
       engagedTodayCount: engagedEmployeeIds.size,
       conflictTodayCount: conflictingEventIds.size,
@@ -993,9 +984,9 @@ export async function getDashboardData(
     liveAlerts,
     pipelineStations,
     projectHealth,
-    taskVelocity,
-    taskStatusBreakdown,
-    taskPriorityBreakdown,
+    scheduleVelocity,
+    scheduleStatusBreakdown,
+    schedulePriorityBreakdown,
     teamCapacity: {
       summary: {
         totalEmployees: teamMembers.length,
@@ -1019,7 +1010,7 @@ export async function getDashboardData(
       handedAmount: handedInvoiceAmount.toString(),
     },
     todayEvents,
-    urgentTasks,
+    urgentEvents,
     recentLogs,
   };
 }
