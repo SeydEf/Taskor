@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { normalizePersianInput } from "@/lib/persian";
 import { cn } from "@/lib/utils";
@@ -65,10 +74,47 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
+
+  const updatePosition = useCallback(() => {
+    const trigger = containerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const measuredHeight = popoverRef.current?.offsetHeight || 240;
+
+    let top: number;
+    let maxHeight: number;
+    if (spaceBelow >= Math.min(measuredHeight, 240) + gap || spaceBelow >= spaceAbove) {
+      maxHeight = Math.max(120, Math.min(240, spaceBelow - gap - 8));
+      top = Math.min(rect.bottom + gap, window.innerHeight - maxHeight - 8);
+    } else {
+      maxHeight = Math.max(120, Math.min(240, spaceAbove - gap - 8));
+      const actualHeight = Math.min(measuredHeight, maxHeight);
+      top = Math.max(8, rect.top - actualHeight - gap);
+    }
+    top = Math.max(8, top);
+
+    const left = Math.max(
+      8,
+      Math.min(rect.left, window.innerWidth - width - 8)
+    );
+
+    setPopoverStyle({ top, left, width, maxHeight });
+  }, []);
 
   const selectedOption = useMemo(
     () => options.find((opt) => opt.id === currentValue),
@@ -102,20 +148,35 @@ export function SearchableSelect({
     );
   }, [required, currentValue]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    updatePosition();
+  }, [open, menuItems.length, updatePosition]);
+
   useEffect(() => {
     if (!open) return;
     function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current?.contains(target) &&
+        !popoverRef.current?.contains(target)
       ) {
         setOpen(false);
         setQuery("");
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [open, updatePosition]);
 
   function commitValue(nextId: string) {
     if (!isControlled) setInternalValue(nextId);
@@ -205,7 +266,11 @@ export function SearchableSelect({
           placeholder={inputPlaceholder}
           onFocus={handleOpen}
           onBlur={(e) => {
-            if (!containerRef.current?.contains(e.relatedTarget as Node)) {
+            const related = e.relatedTarget as Node | null;
+            if (
+              !containerRef.current?.contains(related) &&
+              !popoverRef.current?.contains(related)
+            ) {
               setOpen(false);
               setQuery("");
             }
@@ -262,12 +327,26 @@ export function SearchableSelect({
         </button>
       </div>
 
-      {open && (
-        <div
-          id={listboxId}
-          role="listbox"
-          className="absolute z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
-        >
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            id={listboxId}
+            role="listbox"
+            dir="rtl"
+            style={
+              popoverStyle
+                ? {
+                    top: popoverStyle.top,
+                    left: popoverStyle.left,
+                    width: popoverStyle.width,
+                    maxHeight: popoverStyle.maxHeight,
+                  }
+                : { top: -9999, left: -9999, visibility: "hidden" }
+            }
+            className="fixed z-[80] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+          >
           {menuItems.length === 0 ? (
             <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
               {noResultsLabel}
@@ -303,7 +382,8 @@ export function SearchableSelect({
               );
             })
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

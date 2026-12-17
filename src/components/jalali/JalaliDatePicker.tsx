@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   addMonths,
   eachDayOfInterval,
@@ -53,7 +61,40 @@ export function JalaliDatePicker({
   const currentValue = isControlled ? value : internalValue;
 
   const [open, setOpen] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const updatePosition = useCallback(() => {
+    const trigger = containerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const popWidth = Math.min(288, window.innerWidth - 16);
+    const popHeight = popoverRef.current?.offsetHeight || 320;
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+
+    let top: number;
+    if (spaceBelow >= popHeight + gap || spaceBelow >= spaceAbove) {
+      top = Math.min(rect.bottom + gap, window.innerHeight - popHeight - 8);
+    } else {
+      top = Math.max(8, rect.top - popHeight - gap);
+    }
+    top = Math.max(8, top);
+
+    // RTL-friendly: align right edge of popover with trigger's right edge, clamped to viewport
+    const left = Math.max(
+      8,
+      Math.min(rect.right - popWidth, window.innerWidth - popWidth - 8)
+    );
+
+    setPopoverStyle({ top, left, width: popWidth });
+  }, []);
 
   const selectedDate = useMemo(() => {
     if (!currentValue) return null;
@@ -71,19 +112,42 @@ export function JalaliDatePicker({
     }
   }, [selectedDate]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    updatePosition();
+  }, [open, viewMonth, updatePosition]);
+
   useEffect(() => {
     if (!open) return;
     function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current?.contains(target) &&
+        !popoverRef.current?.contains(target)
       ) {
         setOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [open, updatePosition]);
 
   const days = useMemo(() => {
     const start = startOfMonth(viewMonth);
@@ -152,8 +216,23 @@ export function JalaliDatePicker({
         )}
       </div>
 
-      {open && (
-        <div className="absolute z-50 mt-1.5 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            dir="rtl"
+            style={
+              popoverStyle
+                ? {
+                    top: popoverStyle.top,
+                    left: popoverStyle.left,
+                    width: popoverStyle.width,
+                  }
+                : { top: -9999, left: -9999, width: 288, visibility: "hidden" }
+            }
+            className="fixed z-[80] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+          >
           <div className="mb-2 flex items-center justify-between">
             <Button
               type="button"
@@ -233,7 +312,8 @@ export function JalaliDatePicker({
               بستن
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

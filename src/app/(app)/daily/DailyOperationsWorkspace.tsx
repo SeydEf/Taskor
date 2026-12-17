@@ -17,6 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Priority, ScheduleStatus } from "@prisma/client";
 import {
   AlertTriangle,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -393,6 +394,15 @@ export function DailyOperationsWorkspace({
     return `/daily?${params.toString()}`;
   }
 
+  function buildCalendarHref() {
+    const params = new URLSearchParams();
+    params.set("date", currentJalali);
+    if (filters.employeeId) params.set("employeeId", filters.employeeId);
+    if (filters.teamId) params.set("teamId", filters.teamId);
+    if (filters.projectId) params.set("projectId", filters.projectId);
+    return `/calendar?${params.toString()}`;
+  }
+
   function openEdit(ev: DailyEventItem) {
     setModal({
       open: true,
@@ -554,6 +564,14 @@ export function DailyOperationsWorkspace({
               <span>برد کانبان</span>
             </button>
           </div>
+
+          <Link
+            href={buildCalendarHref()}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 transition-all duration-100 hover:bg-slate-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            <CalendarDays className="h-4 w-4" />
+            <span>تقویم</span>
+          </Link>
 
           <Button
             type="button"
