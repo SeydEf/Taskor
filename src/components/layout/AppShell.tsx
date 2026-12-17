@@ -212,14 +212,14 @@ export function AppShell({
         onOpenMenu={() => setMobileMenuOpen(true)}
       />
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (opens from the right in RTL) */}
       {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex justify-start">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative ms-auto flex h-full w-72 max-w-[85vw] flex-col bg-white dark:bg-slate-900 border-s border-slate-200 dark:border-slate-800 p-4">
+          <div className="drawer-enter-right relative flex h-full w-72 max-w-[85vw] flex-col bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 p-4 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">

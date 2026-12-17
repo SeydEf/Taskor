@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import {
   CalendarCheck2,
   KanbanSquare,
@@ -18,12 +17,41 @@ interface MobileFloatingNavProps {
   onOpenMenu: () => void;
 }
 
-function getActiveTabIndex(pathname: string, mobileMenuOpen: boolean): number {
-  if (mobileMenuOpen) return 3;
-  if (pathname === "/") return 0;
-  if (pathname.startsWith("/daily")) return 1;
-  if (pathname.startsWith("/tasks")) return 2;
-  return 3;
+const TABS = [
+  {
+    key: "menu",
+    href: null,
+    label: "منو",
+    Icon: Menu,
+  },
+  {
+    key: "tasks",
+    href: "/tasks",
+    label: "کانبان",
+    Icon: KanbanSquare,
+  },
+  {
+    key: "daily",
+    href: "/daily",
+    label: "امروز",
+    Icon: CalendarCheck2,
+  },
+  {
+    key: "home",
+    href: "/",
+    label: "داشبورد",
+    Icon: LayoutDashboard,
+  },
+] as const;
+
+type TabKey = (typeof TABS)[number]["key"];
+
+function getActiveTabKey(pathname: string, mobileMenuOpen: boolean): TabKey {
+  if (mobileMenuOpen) return "menu";
+  if (pathname === "/") return "home";
+  if (pathname.startsWith("/daily")) return "daily";
+  if (pathname.startsWith("/tasks")) return "tasks";
+  return "menu";
 }
 
 export function MobileFloatingNav({
@@ -32,75 +60,11 @@ export function MobileFloatingNav({
   onOpenQuickAdd,
   onOpenMenu,
 }: MobileFloatingNavProps) {
-  const [compact, setCompact] = useState(false);
-  const lastYRef = useRef(0);
-
-  const activeIndex = getActiveTabIndex(pathname, mobileMenuOpen);
-
-  useEffect(() => {
-    setCompact(false);
-    lastYRef.current = window.scrollY;
-  }, [pathname]);
-
-  useEffect(() => {
-    if (mobileMenuOpen) {
-      setCompact(false);
-    }
-  }, [mobileMenuOpen]);
-
-  useEffect(() => {
-    function handleScroll() {
-      const currentY = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight;
-      const nearBottom = window.innerHeight + currentY >= docHeight - 40;
-
-      if (currentY <= 36 || nearBottom) {
-        setCompact(false);
-        lastYRef.current = currentY;
-        return;
-      }
-
-      const delta = currentY - lastYRef.current;
-      if (delta > 16 && currentY > 64) {
-        setCompact(true);
-        lastYRef.current = currentY;
-      } else if (delta < -14) {
-        setCompact(false);
-        lastYRef.current = currentY;
-      }
-    }
-
-    lastYRef.current = window.scrollY;
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  const tabs = [
-    {
-      key: "home",
-      href: "/",
-      label: "داشبورد",
-      Icon: LayoutDashboard,
-    },
-    {
-      key: "daily",
-      href: "/daily",
-      label: "امروز",
-      Icon: CalendarCheck2,
-    },
-    {
-      key: "tasks",
-      href: "/tasks",
-      label: "کانبان",
-      Icon: KanbanSquare,
-    },
-    {
-      key: "menu",
-      href: null,
-      label: "منو",
-      Icon: Menu,
-    },
-  ] as const;
+  const activeKey = getActiveTabKey(pathname, mobileMenuOpen);
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex((tab) => tab.key === activeKey)
+  );
 
   return (
     <nav
@@ -109,12 +73,7 @@ export function MobileFloatingNav({
     >
       <div className="mx-auto flex max-w-md items-center gap-2.5">
         {/* Main 4-Tab Floating Liquid Glass Pill */}
-        <div
-          className={cn(
-            "liquid-glass-dock pointer-events-auto relative flex-1 rounded-full p-1.5 transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            compact ? "h-[48px]" : "h-[62px]"
-          )}
-        >
+        <div className="liquid-glass-dock pointer-events-auto relative h-[62px] flex-1 rounded-full p-1.5">
           <div className="relative grid h-full w-full grid-cols-4 items-center">
             {/* Sliding Liquid Glass Active Indicator */}
             <div
@@ -123,7 +82,7 @@ export function MobileFloatingNav({
               style={{ transform: `translateX(-${activeIndex * 100}%)` }}
             />
 
-            {tabs.map((tab, idx) => {
+            {TABS.map((tab, idx) => {
               const active = activeIndex === idx;
               const Icon = tab.Icon;
 
@@ -131,8 +90,7 @@ export function MobileFloatingNav({
                 <>
                   <Icon
                     className={cn(
-                      "shrink-0 transition-all duration-200",
-                      compact ? "h-5 w-5" : "h-[19px] w-[19px]",
+                      "h-[19px] w-[19px] shrink-0 transition-colors duration-200",
                       active
                         ? "text-blue-600 dark:text-blue-300 stroke-[2.3]"
                         : "text-slate-600 dark:text-slate-300/85"
@@ -140,10 +98,7 @@ export function MobileFloatingNav({
                   />
                   <span
                     className={cn(
-                      "overflow-hidden whitespace-nowrap text-[10.5px] leading-none transition-all duration-200",
-                      compact
-                        ? "mt-0 max-h-0 opacity-0"
-                        : "mt-1 max-h-4 opacity-100",
+                      "mt-1 whitespace-nowrap text-[10.5px] leading-none transition-colors duration-200",
                       active
                         ? "font-bold text-blue-700 dark:text-blue-200"
                         : "font-medium text-slate-600 dark:text-slate-300/85"
@@ -191,17 +146,9 @@ export function MobileFloatingNav({
           type="button"
           onClick={onOpenQuickAdd}
           aria-label="ثبت سریع"
-          className={cn(
-            "liquid-glass-fab pointer-events-auto flex shrink-0 items-center justify-center rounded-full text-white transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90",
-            compact ? "h-[48px] w-[48px]" : "h-[62px] w-[62px]"
-          )}
+          className="liquid-glass-fab pointer-events-auto flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-white transition-transform duration-150 active:scale-90"
         >
-          <Plus
-            className={cn(
-              "transition-transform duration-200",
-              compact ? "h-5 w-5" : "h-6 w-6"
-            )}
-          />
+          <Plus className="h-6 w-6" />
         </button>
       </div>
     </nav>
