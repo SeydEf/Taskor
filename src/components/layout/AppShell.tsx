@@ -119,14 +119,23 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 border-e border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800">
-          <div>
-            <p className="text-base font-bold text-slate-900 dark:text-white">
-              تسکور
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              مدیریت عملیات فنی
-            </p>
-          </div>
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/icon-192.png"
+              alt="تسکور"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-xl shadow-xs"
+            />
+            <div className="min-w-0">
+              <p className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                تسکور
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                مدیریت عملیات فنی
+              </p>
+            </div>
+          </Link>
           <ThemeToggle />
         </div>
 
@@ -179,9 +188,21 @@ export function AppShell({
         {/* Mobile & Tablet Top Bar */}
         <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-6">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="lg:hidden font-bold text-slate-900 dark:text-white">
-              تسکور
-            </span>
+            <Link
+              href="/"
+              className="lg:hidden inline-flex items-center gap-2 shrink-0"
+            >
+              <img
+                src="/icon-192.png"
+                alt="تسکور"
+                width={28}
+                height={28}
+                className="h-7 w-7 rounded-lg shadow-xs"
+              />
+              <span className="font-bold text-slate-900 dark:text-white">
+                تسکور
+              </span>
+            </Link>
             <span className="hidden sm:inline text-sm text-slate-600 dark:text-slate-300 truncate">
               {todayLabel}
             </span>

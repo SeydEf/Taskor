@@ -16,6 +16,13 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   return (
     <Card className="w-full max-w-sm p-6">
       <div className="mb-6 text-center">
+        <img
+          src="/icon-192.png"
+          alt="تسکور"
+          width={56}
+          height={56}
+          className="mx-auto mb-3 h-14 w-14 rounded-2xl shadow-sm"
+        />
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">
           ورود به سامانه تسکور
         </h1>
