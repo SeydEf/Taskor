@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScheduleEventFormBody } from "@/components/shared/ScheduleEventModal";
 import {
   TaskFormBody,
@@ -26,7 +26,13 @@ interface QuickAddModalProps {
 }
 
 export function QuickAddModal({ open, onClose, lookups }: QuickAddModalProps) {
-  const [tab, setTab] = useState<"task" | "schedule">("task");
+  const [tab, setTab] = useState<"task" | "schedule">("schedule");
+
+  useEffect(() => {
+    if (open) {
+      setTab("schedule");
+    }
+  }, [open]);
 
   return (
     <ResponsiveSheet
@@ -37,17 +43,6 @@ export function QuickAddModal({ open, onClose, lookups }: QuickAddModalProps) {
         <div className="flex rounded-xl bg-slate-100 p-1 text-xs dark:bg-slate-800">
           <button
             type="button"
-            onClick={() => setTab("task")}
-            className={`rounded-lg px-3 py-1 font-medium cursor-pointer ${
-              tab === "task"
-                ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
-                : "text-slate-500"
-            }`}
-          >
-            تسک
-          </button>
-          <button
-            type="button"
             onClick={() => setTab("schedule")}
             className={`rounded-lg px-3 py-1 font-medium cursor-pointer ${
               tab === "schedule"
@@ -56,6 +51,17 @@ export function QuickAddModal({ open, onClose, lookups }: QuickAddModalProps) {
             }`}
           >
             برنامه اجرایی
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("task")}
+            className={`rounded-lg px-3 py-1 font-medium cursor-pointer ${
+              tab === "task"
+                ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                : "text-slate-500"
+            }`}
+          >
+            تسک
           </button>
         </div>
       }
