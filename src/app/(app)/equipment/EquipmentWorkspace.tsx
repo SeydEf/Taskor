@@ -241,8 +241,8 @@ export function EquipmentWorkspace({
       </div>
 
       {/* Horizontal Status Filter Strip */}
-      <div className="no-print -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 touch-pan-y lg:flex-wrap lg:overflow-visible lg:pb-0">
+      <div className="no-print -mx-4 sm:mx-0">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:px-0 lg:flex-wrap lg:overflow-visible lg:pb-0">
           <button
             type="button"
             onClick={() => liveFilters.setImmediate("status", "ALL")}
