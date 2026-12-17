@@ -33,7 +33,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { PRIORITY_LABELS } from "@/lib/labels";
 import { toPersianDigits } from "@/lib/persian";
@@ -52,6 +51,7 @@ import {
   type TaskStatusOption,
 } from "@/components/shared/TaskFormModal";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface KanbanTaskItem {
@@ -713,60 +713,54 @@ export function KanbanWorkspace({
       />
 
       {/* Edit Column Modal */}
-      {editingCol && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setEditingCol(null)}
-          />
-          <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                ویرایش ستون کانبان
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingCol(null)}
-                className="text-slate-400"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form action={colAction} className="space-y-3">
-              <input type="hidden" name="id" value={editingCol.id} />
-              <div className="space-y-1">
-                <label className="text-xs font-medium">نام ستون</label>
-                <Input name="name" required defaultValue={editingCol.name} />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium">رنگ نشانگر</label>
-                <Input
-                  name="color"
-                  type="color"
-                  defaultValue={editingCol.color}
-                  className="h-10 p-1"
-                />
-              </div>
-              {colState.error && (
-                <p className="text-xs text-rose-600">{colState.error}</p>
-              )}
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditingCol(null)}
-                >
-                  انصراف
-                </Button>
-                <Button type="submit" size="sm" disabled={colPending}>
-                  ذخیره
-                </Button>
-              </div>
-            </form>
+      <ResponsiveSheet
+        open={Boolean(editingCol)}
+        onClose={() => setEditingCol(null)}
+        title="ویرایش ستون کانبان"
+        maxWidthClass="sm:max-w-sm"
+        footer={
+          <div className="flex items-center gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 flex-1 sm:h-9 sm:flex-none"
+              onClick={() => setEditingCol(null)}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              form="kanban-edit-col-form"
+              className="h-11 flex-[2] sm:h-9 sm:flex-none"
+              disabled={colPending}
+            >
+              ذخیره
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        {editingCol && (
+          <form id="kanban-edit-col-form" action={colAction} className="space-y-3">
+            <input type="hidden" name="id" value={editingCol.id} />
+            <div className="space-y-1">
+              <label className="text-xs font-medium">نام ستون</label>
+              <Input name="name" required defaultValue={editingCol.name} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium">رنگ نشانگر</label>
+              <Input
+                name="color"
+                type="color"
+                defaultValue={editingCol.color}
+                className="h-10 p-1"
+              />
+            </div>
+            {colState.error && (
+              <p className="text-xs text-rose-600">{colState.error}</p>
+            )}
+          </form>
+        )}
+      </ResponsiveSheet>
     </div>
   );
 }

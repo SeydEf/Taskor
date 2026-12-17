@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, RotateCcw } from "lucide-react";
 import type { SelectableFieldOption } from "@/lib/export-columns";
 import { toPersianDigits } from "@/lib/persian";
 import { Button } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 
 interface FieldItemState extends SelectableFieldOption {
   checked: boolean;
@@ -140,117 +141,112 @@ function ExportOptionsModalContent({
   }
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {title}
-          </h2>
-          <button
+    <ResponsiveSheet
+      open
+      onClose={onClose}
+      title={title}
+      maxWidthClass="sm:max-w-md"
+      footer={
+        <div className="flex items-center gap-2 sm:justify-end">
+          <Button
             type="button"
+            variant="outline"
+            className="h-11 flex-1 sm:h-10 sm:flex-none"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
-            aria-label="بستن"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-slate-800 text-xs">
-          <span className="text-slate-500">
-            {toPersianDigits(selectedKeys.length)} از{" "}
-            {toPersianDigits(items.length)} مورد انتخاب شده
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={selectAll}
-              className="text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
-            >
-              انتخاب همه
-            </button>
-            <span className="text-slate-300">|</span>
-            <button
-              type="button"
-              onClick={resetDefaults}
-              className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>پیش‌فرض</span>
-            </button>
-          </div>
-        </div>
-
-        <ul className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 pe-1">
-          {items.map((item, idx) => (
-            <li
-              key={item.key}
-              className="flex items-center justify-between gap-2 py-2 text-sm"
-            >
-              <label className="flex items-center gap-2.5 flex-1 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={item.checked}
-                  onChange={() => toggleItem(item.key)}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="text-slate-800 dark:text-slate-200">
-                  {item.label}
-                </span>
-              </label>
-
-              {allowReorder && (
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => moveItem(idx, -1)}
-                    aria-label={`انتقال ${item.label} به بالا`}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:pointer-events-none dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={idx === items.length - 1}
-                    onClick={() => moveItem(idx, 1)}
-                    aria-label={`انتقال ${item.label} به پایین`}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:pointer-events-none dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-
-        {selectedKeys.length === 0 && (
-          <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
-            حداقل یک مورد را انتخاب کنید.
-          </p>
-        )}
-
-        {error && (
-          <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
-            {error}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2 pt-3 mt-3 border-t border-slate-100 dark:border-slate-800">
-          <Button type="button" variant="outline" onClick={onClose}>
             انصراف
           </Button>
           <Button
             type="button"
+            className="h-11 flex-[2] sm:h-10 sm:flex-none"
             disabled={pending || selectedKeys.length === 0}
             onClick={handleSubmit}
           >
             {pending ? "در حال آماده‌سازی..." : confirmLabel}
           </Button>
         </div>
+      }
+    >
+      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-slate-800 text-xs">
+        <span className="text-slate-500">
+          {toPersianDigits(selectedKeys.length)} از{" "}
+          {toPersianDigits(items.length)} مورد انتخاب شده
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={selectAll}
+            className="text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+          >
+            انتخاب همه
+          </button>
+          <span className="text-slate-300">|</span>
+          <button
+            type="button"
+            onClick={resetDefaults}
+            className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>پیش‌فرض</span>
+          </button>
+        </div>
       </div>
-    </div>
+
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800 pe-1">
+        {items.map((item, idx) => (
+          <li
+            key={item.key}
+            className="flex items-center justify-between gap-2 py-2.5 text-sm"
+          >
+            <label className="flex items-center gap-2.5 flex-1 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={item.checked}
+                onChange={() => toggleItem(item.key)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span className="text-slate-800 dark:text-slate-200">
+                {item.label}
+              </span>
+            </label>
+
+            {allowReorder && (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveItem(idx, -1)}
+                  aria-label={`انتقال ${item.label} به بالا`}
+                  className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:pointer-events-none dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === items.length - 1}
+                  onClick={() => moveItem(idx, 1)}
+                  aria-label={`انتقال ${item.label} به پایین`}
+                  className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:pointer-events-none dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {selectedKeys.length === 0 && (
+        <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
+          حداقل یک مورد را انتخاب کنید.
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      )}
+    </ResponsiveSheet>
   );
 }

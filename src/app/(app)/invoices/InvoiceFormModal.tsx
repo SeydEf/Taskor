@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
 import type { InvoiceStatus } from "@prisma/client";
 import { INVOICE_STATUS_LABELS } from "@/lib/labels";
 import type { ActionState } from "@/modules/auth/actions";
@@ -9,6 +8,7 @@ import { saveInvoiceAction } from "@/modules/invoices/actions";
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import type { LookupOption } from "@/components/shared/TaskFormModal";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface EditableInvoice {
@@ -65,31 +65,47 @@ export function InvoiceFormModal({
 
   if (!open) return null;
 
+  const modalTitle = readOnly
+    ? "نسخه قبلی فاکتور (فقط خواندنی)"
+    : editing
+      ? "ویرایش فاکتور"
+      : "ثبت فاکتور جدید";
+  const formId = "invoice-form-modal-form";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {readOnly
-              ? "نسخه قبلی فاکتور (فقط خواندنی)"
-              : editing
-                ? "ویرایش فاکتور"
-                : "ثبت فاکتور جدید"}
-          </h2>
-          <button
+    <ResponsiveSheet
+      open
+      onClose={onClose}
+      title={modalTitle}
+      maxWidthClass="sm:max-w-2xl"
+      footer={
+        <div className="flex items-center gap-2 sm:justify-end">
+          <Button
             type="button"
+            variant="outline"
+            className="h-11 flex-1 sm:h-10 sm:flex-none"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
-            aria-label="بستن"
           >
-            <X className="h-4 w-4" />
-          </button>
+            {readOnly ? "بستن" : "انصراف"}
+          </Button>
+          {!readOnly && (
+            <Button
+              type="submit"
+              form={formId}
+              disabled={pending}
+              className="h-11 flex-[2] sm:h-10 sm:flex-none"
+            >
+              {pending ? "در حال ذخیره..." : "ذخیره فاکتور"}
+            </Button>
+          )}
         </div>
+      }
+    >
+      {readOnly && readOnlyHeader && (
+        <div className="mb-3">{readOnlyHeader}</div>
+      )}
 
-        {readOnly && readOnlyHeader}
-
-        <form action={formAction} className="space-y-3">
+      <form id={formId} action={formAction} className="space-y-3">
           <fieldset
             disabled={readOnly}
             className="space-y-3 disabled:opacity-90"
@@ -251,19 +267,7 @@ export function InvoiceFormModal({
               {state.error}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {readOnly ? "بستن" : "انصراف"}
-            </Button>
-            {!readOnly && (
-              <Button type="submit" disabled={pending}>
-                {pending ? "در حال ذخیره..." : "ذخیره فاکتور"}
-              </Button>
-            )}
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ResponsiveSheet>
   );
 }

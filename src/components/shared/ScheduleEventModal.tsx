@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeftRight, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Trash2 } from "lucide-react";
 import type { Priority, ScheduleStatus } from "@prisma/client";
 import {
   PRIORITY_LABELS,
@@ -18,6 +18,7 @@ import { AssigneeCapacityPicker } from "@/components/shared/AssigneeCapacityPick
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { ConvertEntityModal } from "@/components/shared/ConvertEntityModal";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { LookupOption, TaskStatusOption } from "./TaskFormModal";
 
@@ -439,36 +440,27 @@ export function ScheduleEventModal({
   onClose: () => void;
   readOnlyHeader?: ReactNode;
 }) {
-  if (!open) return null;
+  const modalTitle = props.readOnly
+    ? "نسخه قبلی برنامه اجرایی (فقط خواندنی)"
+    : props.initial?.id
+      ? "ویرایش برنامه اجرایی"
+      : "ثبت برنامه اجرایی جدید";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {props.readOnly
-              ? "نسخه قبلی برنامه اجرایی (فقط خواندنی)"
-              : props.initial?.id
-                ? "ویرایش برنامه اجرایی"
-                : "ثبت برنامه اجرایی جدید"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
-            aria-label="بستن"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {props.readOnly && readOnlyHeader}
-        <ScheduleEventFormBody
-          {...props}
-          onSuccess={() => onClose()}
-          onCancel={onClose}
-        />
-      </div>
-    </div>
+    <ResponsiveSheet
+      open={open}
+      onClose={onClose}
+      title={modalTitle}
+      maxWidthClass="sm:max-w-xl"
+    >
+      {props.readOnly && readOnlyHeader && (
+        <div className="mb-3">{readOnlyHeader}</div>
+      )}
+      <ScheduleEventFormBody
+        {...props}
+        onSuccess={() => onClose()}
+        onCancel={onClose}
+      />
+    </ResponsiveSheet>
   );
 }

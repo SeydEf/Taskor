@@ -53,12 +53,12 @@ export function ResponsiveSheet({
       aria-modal="true"
     >
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+        className="sheet-backdrop-in fixed inset-0 bg-black/50 backdrop-blur-[1px]"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex w-full max-h-[92dvh] sm:max-h-[90vh] flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl",
+          "sheet-enter-up relative flex w-full max-h-[92dvh] sm:max-h-[90vh] flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl",
           maxWidthClass
         )}
       >
@@ -96,6 +96,7 @@ export function ResponsiveSheet({
         <div
           className={cn(
             "sheet-scroll flex-1 px-4 py-4 sm:px-5",
+            !footer && "pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4",
             bodyClassName
           )}
         >

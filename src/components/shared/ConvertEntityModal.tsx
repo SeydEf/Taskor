@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight } from "lucide-react";
 import type { Priority, ScheduleStatus } from "@prisma/client";
 import {
   PRIORITY_LABELS,
@@ -18,6 +18,7 @@ import {
 import { JalaliDatePicker } from "@/components/jalali/JalaliDatePicker";
 import { AssigneeCapacityPicker } from "@/components/shared/AssigneeCapacityPicker";
 import { Button, Input, Select } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { LookupOption, TaskStatusOption } from "./TaskFormModal";
 
@@ -123,43 +124,60 @@ export function ConvertEntityModal({
 
   if (!open || !source) return null;
 
+  const formId = "convert-entity-modal-form";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <ArrowLeftRight className="h-4 w-4 text-blue-600" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {isTaskSource
-                ? "تبدیل تسک به برنامه اجرایی"
-                : "تبدیل برنامه اجرایی به تسک"}
-            </h2>
-          </div>
-          <button
+    <ResponsiveSheet
+      open
+      onClose={onClose}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <ArrowLeftRight className="h-4 w-4 text-blue-600" />
+          <span>
+            {isTaskSource
+              ? "تبدیل تسک به برنامه اجرایی"
+              : "تبدیل برنامه اجرایی به تسک"}
+          </span>
+        </span>
+      }
+      maxWidthClass="sm:max-w-lg"
+      zIndexClass="z-[60]"
+      footer={
+        <div className="flex items-center gap-2 sm:justify-end">
+          <Button
             type="button"
+            variant="outline"
+            className="h-11 flex-1 sm:h-10 sm:flex-none"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
-            aria-label="بستن"
           >
-            <X className="h-4 w-4" />
-          </button>
+            انصراف
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            className="h-11 flex-[2] sm:h-10 sm:flex-none"
+            disabled={pending || (!isTaskSource && projects.length === 0)}
+          >
+            {pending ? "در حال تبدیل..." : "تایید و تبدیل"}
+          </Button>
         </div>
+      }
+    >
+      <p className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+        عنوان: <span className="font-semibold">{source.title}</span> — اطلاعات،
+        توضیحات، مسئولان و فایل‌های پیوست منتقل و مورد فعلی جایگزین می‌شود.
+      </p>
 
-        <p className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-          عنوان: <span className="font-semibold">{source.title}</span> — اطلاعات،
-          توضیحات، مسئولان و فایل‌های پیوست منتقل و مورد فعلی جایگزین می‌شود.
-        </p>
-
-        <form
-          action={formAction}
-          onSubmit={() => {
-            if (redirectOnSuccess) {
-              markConvertingSourcePath(pathname);
-            }
-          }}
-          className="space-y-3"
-        >
+      <form
+        id={formId}
+        action={formAction}
+        onSubmit={() => {
+          if (redirectOnSuccess) {
+            markConvertingSourcePath(pathname);
+          }
+        }}
+        className="space-y-3"
+      >
           <input
             type="hidden"
             name={isTaskSource ? "taskId" : "eventId"}
@@ -400,20 +418,7 @@ export function ConvertEntityModal({
               {state.error}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              انصراف
-            </Button>
-            <Button
-              type="submit"
-              disabled={pending || (!isTaskSource && projects.length === 0)}
-            >
-              {pending ? "در حال تبدیل..." : "تایید و تبدیل"}
-            </Button>
-          </div>
         </form>
-      </div>
-    </div>
+    </ResponsiveSheet>
   );
 }

@@ -11,7 +11,6 @@ import {
   UserCheck,
   UserX,
   Users,
-  X,
 } from "lucide-react";
 import {
   PERSIAN_WEEKDAYS,
@@ -35,6 +34,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Pagination } from "@/components/shared/Pagination";
@@ -498,325 +498,305 @@ export function TeamWorkspace({
       )}
 
       {/* Employee Modal */}
-      {employeeModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setEmployeeModal({ open: false })}
-          />
-          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {employeeModal.editing ? "ویرایش اطلاعات نیرو" : "ثبت نیروی جدید"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEmployeeModal({ open: false })}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="بستن"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form action={empAction} className="space-y-3">
-              {employeeModal.editing && (
-                <input
-                  type="hidden"
-                  name="id"
-                  value={employeeModal.editing.id}
-                />
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    نام *
-                  </label>
-                  <Input
-                    name="firstName"
-                    required
-                    defaultValue={employeeModal.editing?.firstName ?? ""}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    نام خانوادگی *
-                  </label>
-                  <Input
-                    name="lastName"
-                    required
-                    defaultValue={employeeModal.editing?.lastName ?? ""}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    شماره تماس
-                  </label>
-                  <Input
-                    name="phone"
-                    dir="ltr"
-                    className="text-left"
-                    placeholder="0912..."
-                    defaultValue={employeeModal.editing?.phone ?? ""}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    سمت / تخصص
-                  </label>
-                  <Input
-                    name="jobTitle"
-                    placeholder="مثلاً تکنسین شبکه"
-                    defaultValue={employeeModal.editing?.jobTitle ?? ""}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  روزهای کاری
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {PERSIAN_WEEKDAYS.map((w) => {
-                    const checked = selectedDays.includes(w.day);
-                    return (
-                      <button
-                        key={w.day}
-                        type="button"
-                        onClick={() => toggleDay(w.day)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                          checked
-                            ? "bg-blue-600 text-white"
-                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                        }`}
-                      >
-                        {w.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {selectedDays.map((d) => (
-                  <input key={d} type="hidden" name="workingDays" value={d} />
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    ساعت شروع کار
-                  </label>
-                  <Input
-                    name="workStart"
-                    dir="ltr"
-                    className="text-left"
-                    defaultValue={
-                      employeeModal.editing
-                        ? minutesToTimeString(employeeModal.editing.workStartMin)
-                        : "08:00"
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    ساعت پایان کار
-                  </label>
-                  <Input
-                    name="workEnd"
-                    dir="ltr"
-                    className="text-left"
-                    defaultValue={
-                      employeeModal.editing
-                        ? minutesToTimeString(employeeModal.editing.workEndMin)
-                        : "17:00"
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  وضعیت فعالیت
-                </label>
-                <Select
-                  name="isActive"
-                  defaultValue={
-                    employeeModal.editing
-                      ? String(employeeModal.editing.isActive)
-                      : "true"
-                  }
-                >
-                  <option value="true">فعال (قابل انتخاب در برنامه‌ها)</option>
-                  <option value="false">غیرفعال (حفظ در سوابق)</option>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  توضیحات
-                </label>
-                <Textarea
-                  name="notes"
-                  defaultValue={employeeModal.editing?.notes ?? ""}
-                />
-              </div>
-
-              {empState.error && (
-                <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-                  {empState.error}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEmployeeModal({ open: false })}
-                >
-                  انصراف
-                </Button>
-                <Button type="submit" disabled={empPending}>
-                  {empPending ? "در حال ذخیره..." : "ذخیره"}
-                </Button>
-              </div>
-            </form>
+      <ResponsiveSheet
+        open={employeeModal.open}
+        onClose={() => setEmployeeModal({ open: false })}
+        title={employeeModal.editing ? "ویرایش اطلاعات نیرو" : "ثبت نیروی جدید"}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <div className="flex items-center gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 flex-1 sm:h-10 sm:flex-none"
+              onClick={() => setEmployeeModal({ open: false })}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              form="team-employee-form"
+              className="h-11 flex-[2] sm:h-10 sm:flex-none"
+              disabled={empPending}
+            >
+              {empPending ? "در حال ذخیره..." : "ذخیره"}
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form id="team-employee-form" action={empAction} className="space-y-3">
+          {employeeModal.editing && (
+            <input
+              type="hidden"
+              name="id"
+              value={employeeModal.editing.id}
+            />
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                نام *
+              </label>
+              <Input
+                name="firstName"
+                required
+                defaultValue={employeeModal.editing?.firstName ?? ""}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                نام خانوادگی *
+              </label>
+              <Input
+                name="lastName"
+                required
+                defaultValue={employeeModal.editing?.lastName ?? ""}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                شماره تماس
+              </label>
+              <Input
+                name="phone"
+                dir="ltr"
+                className="text-left"
+                placeholder="0912..."
+                defaultValue={employeeModal.editing?.phone ?? ""}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                سمت / تخصص
+              </label>
+              <Input
+                name="jobTitle"
+                placeholder="مثلاً تکنسین شبکه"
+                defaultValue={employeeModal.editing?.jobTitle ?? ""}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              روزهای کاری
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {PERSIAN_WEEKDAYS.map((w) => {
+                const checked = selectedDays.includes(w.day);
+                return (
+                  <button
+                    key={w.day}
+                    type="button"
+                    onClick={() => toggleDay(w.day)}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      checked
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedDays.map((d) => (
+              <input key={d} type="hidden" name="workingDays" value={d} />
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                ساعت شروع کار
+              </label>
+              <Input
+                name="workStart"
+                dir="ltr"
+                className="text-left"
+                defaultValue={
+                  employeeModal.editing
+                    ? minutesToTimeString(employeeModal.editing.workStartMin)
+                    : "08:00"
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                ساعت پایان کار
+              </label>
+              <Input
+                name="workEnd"
+                dir="ltr"
+                className="text-left"
+                defaultValue={
+                  employeeModal.editing
+                    ? minutesToTimeString(employeeModal.editing.workEndMin)
+                    : "17:00"
+                }
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              وضعیت فعالیت
+            </label>
+            <Select
+              name="isActive"
+              defaultValue={
+                employeeModal.editing
+                  ? String(employeeModal.editing.isActive)
+                  : "true"
+              }
+            >
+              <option value="true">فعال (قابل انتخاب در برنامه‌ها)</option>
+              <option value="false">غیرفعال (حفظ در سوابق)</option>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              توضیحات
+            </label>
+            <Textarea
+              name="notes"
+              defaultValue={employeeModal.editing?.notes ?? ""}
+            />
+          </div>
+
+          {empState.error && (
+            <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              {empState.error}
+            </div>
+          )}
+        </form>
+      </ResponsiveSheet>
 
       {/* Team Modal */}
-      {teamModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setTeamModal({ open: false })}
-          />
-          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {teamModal.editing ? "ویرایش تیم" : "ایجاد تیم جدید"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setTeamModal({ open: false })}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="بستن"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form action={teamAction} className="space-y-3">
-              {teamModal.editing && (
-                <input type="hidden" name="id" value={teamModal.editing.id} />
-              )}
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  نام تیم *
-                </label>
-                <Input
-                  name="name"
-                  required
-                  defaultValue={teamModal.editing?.name ?? ""}
-                  placeholder="مثلاً تیم نصب و کابل‌کشی"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  سرپرست تیم
-                </label>
-                <Select
-                  name="leadId"
-                  defaultValue={teamModal.editing?.lead?.id ?? ""}
-                >
-                  <option value="">بدون سرپرست مشخص</option>
-                  {activeEmployeeOptions.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.firstName} {emp.lastName}
-                      {emp.jobTitle ? ` (${emp.jobTitle})` : ""}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  اعضای تیم
-                </label>
-                <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1 dark:border-slate-700">
-                  {activeEmployeeOptions.length === 0 ? (
-                    <p className="text-xs text-slate-400 p-2">
-                      ابتدا افراد فعال را ثبت کنید.
-                    </p>
-                  ) : (
-                    activeEmployeeOptions.map((emp) => {
-                      const checked = selectedMembers.includes(emp.id);
-                      return (
-                        <label
-                          key={emp.id}
-                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleMember(emp.id)}
-                            className="rounded border-slate-300"
-                          />
-                          <span>
-                            {emp.firstName} {emp.lastName}
-                          </span>
-                          {emp.jobTitle && (
-                            <span className="text-xs text-slate-400">
-                              ({emp.jobTitle})
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-                {selectedMembers.map((id) => (
-                  <input key={id} type="hidden" name="memberIds" value={id} />
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  توضیحات
-                </label>
-                <Textarea
-                  name="description"
-                  defaultValue={teamModal.editing?.description ?? ""}
-                />
-              </div>
-
-              {teamState.error && (
-                <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-                  {teamState.error}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setTeamModal({ open: false })}
-                >
-                  انصراف
-                </Button>
-                <Button type="submit" disabled={teamPending}>
-                  {teamPending ? "در حال ذخیره..." : "ذخیره تیم"}
-                </Button>
-              </div>
-            </form>
+      <ResponsiveSheet
+        open={teamModal.open}
+        onClose={() => setTeamModal({ open: false })}
+        title={teamModal.editing ? "ویرایش تیم" : "ایجاد تیم جدید"}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <div className="flex items-center gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 flex-1 sm:h-10 sm:flex-none"
+              onClick={() => setTeamModal({ open: false })}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              form="team-group-form"
+              className="h-11 flex-[2] sm:h-10 sm:flex-none"
+              disabled={teamPending}
+            >
+              {teamPending ? "در حال ذخیره..." : "ذخیره تیم"}
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form id="team-group-form" action={teamAction} className="space-y-3">
+          {teamModal.editing && (
+            <input type="hidden" name="id" value={teamModal.editing.id} />
+          )}
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              نام تیم *
+            </label>
+            <Input
+              name="name"
+              required
+              defaultValue={teamModal.editing?.name ?? ""}
+              placeholder="مثلاً تیم نصب و کابل‌کشی"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              سرپرست تیم
+            </label>
+            <Select
+              name="leadId"
+              defaultValue={teamModal.editing?.lead?.id ?? ""}
+            >
+              <option value="">بدون سرپرست مشخص</option>
+              {activeEmployeeOptions.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.firstName} {emp.lastName}
+                  {emp.jobTitle ? ` (${emp.jobTitle})` : ""}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              اعضای تیم
+            </label>
+            <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1 dark:border-slate-700">
+              {activeEmployeeOptions.length === 0 ? (
+                <p className="text-xs text-slate-400 p-2">
+                  ابتدا افراد فعال را ثبت کنید.
+                </p>
+              ) : (
+                activeEmployeeOptions.map((emp) => {
+                  const checked = selectedMembers.includes(emp.id);
+                  return (
+                    <label
+                      key={emp.id}
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMember(emp.id)}
+                        className="rounded border-slate-300"
+                      />
+                      <span>
+                        {emp.firstName} {emp.lastName}
+                      </span>
+                      {emp.jobTitle && (
+                        <span className="text-xs text-slate-400">
+                          ({emp.jobTitle})
+                        </span>
+                      )}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+            {selectedMembers.map((id) => (
+              <input key={id} type="hidden" name="memberIds" value={id} />
+            ))}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              توضیحات
+            </label>
+            <Textarea
+              name="description"
+              defaultValue={teamModal.editing?.description ?? ""}
+            />
+          </div>
+
+          {teamState.error && (
+            <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              {teamState.error}
+            </div>
+          )}
+        </form>
+      </ResponsiveSheet>
     </div>
   );
 }
