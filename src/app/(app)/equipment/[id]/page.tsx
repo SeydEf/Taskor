@@ -85,6 +85,7 @@ export default async function EquipmentDetailPage({
         toStatus: m.toStatus,
         fromLocation: m.fromLocation,
         toLocation: m.toLocation,
+        deliveredBy: m.deliveredBy,
         handoverPerson: m.handoverPerson,
         notes: m.notes,
         createdAtLabel: formatJalaliDateTime(m.createdAt),

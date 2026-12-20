@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { History } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, History } from "lucide-react";
+import { toPersianDigits } from "@/lib/persian";
+import { cn } from "@/lib/utils";
 import type {
   EntityType,
   EquipmentStatus,
@@ -235,12 +237,21 @@ function toEditableInvoice(
 export function ActivityFeed({
   items,
   emptyMessage = "هنوز رویدادی ثبت نشده است.",
+  collapsible = false,
+  defaultOpen = false,
+  title = "تاریخچه فعالیت‌ها",
+  headerAction,
 }: {
   items: ActivityFeedItem[];
   emptyMessage?: string;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  title?: string;
+  headerAction?: ReactNode;
 }) {
   const lookups = useGlobalLookups();
   const [inspecting, setInspecting] = useState<ActivityFeedItem | null>(null);
+  const [open, setOpen] = useState(!collapsible || defaultOpen);
 
   const inspectingChanges = inspecting
     ? getChangedFields(
@@ -299,13 +310,50 @@ export function ActivityFeed({
 
   return (
     <>
-      <Card className="p-5">
-        {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-            {emptyMessage}
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      <Card className={cn(collapsible ? "overflow-hidden" : "p-5")}>
+        {collapsible && (
+          <div className="flex items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className="flex min-w-0 flex-1 items-center justify-between gap-2 text-right cursor-pointer"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <History className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                <span className="truncate text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  {title}
+                </span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300 tabular-nums">
+                  {toPersianDigits(items.length)}
+                </span>
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150",
+                  open && "rotate-180"
+                )}
+              />
+            </button>
+            {headerAction && (
+              <div className="shrink-0">{headerAction}</div>
+            )}
+          </div>
+        )}
+
+        {(!collapsible || open) && (
+          <div
+            className={cn(
+              collapsible &&
+                "border-t border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5"
+            )}
+          >
+            {items.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                {emptyMessage}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {items.map((item) => {
               const href = getEntityHref(
                 item.entityType,
@@ -381,7 +429,9 @@ export function ActivityFeed({
                 </li>
               );
             })}
-          </ul>
+              </ul>
+            )}
+          </div>
         )}
       </Card>
 

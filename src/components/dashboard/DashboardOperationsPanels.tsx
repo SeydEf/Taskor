@@ -263,19 +263,18 @@ export function DashboardActivityPanel({
   }));
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
-          آخرین فعالیت‌های سامانه
-        </h2>
+    <ActivityFeed
+      items={activityItems}
+      collapsible
+      title="آخرین فعالیت‌های سامانه"
+      headerAction={
         <Link
           href="/activity"
           className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
         >
           تاریخچه کامل عملیات
         </Link>
-      </div>
-      <ActivityFeed items={activityItems} />
-    </div>
+      }
+    />
   );
 }

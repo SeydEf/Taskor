@@ -257,11 +257,12 @@ export function InvoiceDetailWorkspace({
         )}
       </Card>
 
-      <div className="no-print space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
-          تاریخچه وضعیت و گردش فاکتور
-        </h2>
-        <ActivityFeed items={activities} />
+      <div className="no-print">
+        <ActivityFeed
+          items={activities}
+          collapsible
+          title="تاریخچه وضعیت و گردش فاکتور"
+        />
       </div>
 
       <InvoiceFormModal

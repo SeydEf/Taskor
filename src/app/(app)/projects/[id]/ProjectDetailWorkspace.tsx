@@ -355,7 +355,13 @@ export function ProjectDetailWorkspace({
         />
       )}
 
-      {tab === "activity" && <ActivityFeed items={activities} />}
+      {tab === "activity" && (
+        <ActivityFeed
+          items={activities}
+          collapsible
+          title="تاریخچه فعالیت‌های پروژه"
+        />
+      )}
 
       <ProjectFormModal
         open={editOpen}

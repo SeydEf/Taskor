@@ -151,6 +151,11 @@ export const equipmentMovementSchema = z.object({
     .optional()
     .transform((v) => (v ? normalizePersianInput(v) : ""))
     .pipe(z.string().max(150)),
+  deliveredBy: z
+    .string()
+    .optional()
+    .transform((v) => (v ? normalizePersianInput(v) : ""))
+    .pipe(z.string().max(100)),
   handoverPerson: z
     .string()
     .optional()

@@ -26,6 +26,8 @@ export interface MovementTargetEquipment {
   trackingCode: string;
   status: EquipmentStatus;
   storageLocation: string | null;
+  deliveredBy?: string | null;
+  receivedBy?: string | null;
 }
 
 interface QuickMovementFormBodyProps {
@@ -58,16 +60,28 @@ export function QuickMovementFormBody({
   const [toLocation, setToLocation] = useState<string>(
     equipment.storageLocation ?? ""
   );
-  const [handoverPerson, setHandoverPerson] = useState<string>("");
+  const [deliveredBy, setDeliveredBy] = useState<string>(
+    equipment.deliveredBy ?? ""
+  );
+  const [handoverPerson, setHandoverPerson] = useState<string>(
+    equipment.receivedBy ?? ""
+  );
   const [notes, setNotes] = useState<string>("");
 
   useEffect(() => {
     setSelectedStatus(equipment.status);
     setToLocation(equipment.storageLocation ?? "");
-    setHandoverPerson("");
+    setDeliveredBy(equipment.deliveredBy ?? "");
+    setHandoverPerson(equipment.receivedBy ?? "");
     setNotes("");
     setMovementType(MOVEMENT_TYPES[0]);
-  }, [equipment.id, equipment.status, equipment.storageLocation]);
+  }, [
+    equipment.id,
+    equipment.status,
+    equipment.storageLocation,
+    equipment.deliveredBy,
+    equipment.receivedBy,
+  ]);
 
   useEffect(() => {
     onPendingChange?.(pending);
@@ -157,16 +171,28 @@ export function QuickMovementFormBody({
         </div>
       </div>
 
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+          محل نگهداری جدید
+        </label>
+        <Input
+          name="toLocation"
+          value={toLocation}
+          onChange={(e) => setToLocation(e.target.value)}
+          placeholder="مثلاً میز تعمیرات ۲، انبار..."
+        />
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            محل نگهداری جدید
+            تحویل‌دهنده
           </label>
           <Input
-            name="toLocation"
-            value={toLocation}
-            onChange={(e) => setToLocation(e.target.value)}
-            placeholder="مثلاً میز تعمیرات ۲، انبار..."
+            name="deliveredBy"
+            value={deliveredBy}
+            onChange={(e) => setDeliveredBy(e.target.value)}
+            placeholder="نام شخص تحویل‌دهنده..."
           />
         </div>
         <div className="space-y-1">

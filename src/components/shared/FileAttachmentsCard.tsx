@@ -14,6 +14,7 @@ import {
 import { formatJalaliDateTime } from "@/lib/jalali";
 import { toPersianDigits } from "@/lib/persian";
 import { Button, Card } from "@/components/ui/primitives";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   AttachmentPreviewModal,
   getAttachmentKind,
@@ -99,7 +100,6 @@ export function FileAttachmentsCard({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
@@ -135,7 +135,6 @@ export function FileAttachmentsCard({
 
   async function handleDelete(id: string) {
     setError(null);
-    setDeletingId(id);
     try {
       const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
       if (!res.ok) {
@@ -146,8 +145,6 @@ export function FileAttachmentsCard({
       }
     } catch {
       setError("خطا در حذف فایل.");
-    } finally {
-      setDeletingId(null);
     }
   }
 
@@ -239,18 +236,17 @@ export function FileAttachmentsCard({
                   >
                     <Download className="h-4 w-4" />
                   </a>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    disabled={deletingId === att.id}
-                    onClick={() => handleDelete(att.id)}
-                    title="حذف فایل"
-                    aria-label="حذف فایل"
-                  >
-                    <Trash2 className="h-4 w-4 text-rose-500" />
-                  </Button>
+                  <ConfirmDialog
+                    triggerIcon={<Trash2 className="h-4 w-4 text-rose-500" />}
+                    triggerAriaLabel="حذف فایل"
+                    triggerVariant="ghost"
+                    triggerSize="icon"
+                    triggerClassName="h-8 w-8"
+                    title="حذف فایل پیوست"
+                    description={`آیا از حذف فایل «${att.fileName}» مطمئن هستید؟ این عملیات قابل بازگشت نیست.`}
+                    confirmLabel="حذف شود"
+                    onConfirm={() => handleDelete(att.id)}
+                  />
                 </div>
               </li>
             );

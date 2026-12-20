@@ -263,7 +263,8 @@ async function insertEquipmentInTx(
       movementType: "ورود تجهیز",
       toStatus: eq.status,
       toLocation: eq.storageLocation,
-      handoverPerson: eq.deliveredBy,
+      deliveredBy: eq.deliveredBy,
+      handoverPerson: eq.receivedBy,
       notes: eq.faultDescription || "ثبت اولیه در سامانه",
     },
   });
@@ -417,6 +418,10 @@ export async function recordEquipmentMovement(
     const nextStatus = input.toStatus ?? existing.status;
     const nextLocation =
       input.toLocation !== "" ? input.toLocation : existing.storageLocation;
+    const nextDeliveredBy =
+      input.deliveredBy !== "" ? input.deliveredBy : existing.deliveredBy;
+    const nextReceivedBy =
+      input.handoverPerson !== "" ? input.handoverPerson : existing.receivedBy;
 
     const movement = await tx.equipmentMovement.create({
       data: {
@@ -426,6 +431,7 @@ export async function recordEquipmentMovement(
         toStatus: nextStatus,
         fromLocation: existing.storageLocation,
         toLocation: nextLocation,
+        deliveredBy: input.deliveredBy || null,
         handoverPerson: input.handoverPerson || null,
         notes: input.notes || null,
       },
@@ -436,6 +442,8 @@ export async function recordEquipmentMovement(
       data: {
         status: nextStatus,
         storageLocation: nextLocation,
+        deliveredBy: nextDeliveredBy,
+        receivedBy: nextReceivedBy,
       },
     });
 

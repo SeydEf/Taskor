@@ -48,6 +48,7 @@ interface MovementRow {
   toStatus: keyof typeof EQUIPMENT_STATUS_LABELS | null;
   fromLocation: string | null;
   toLocation: string | null;
+  deliveredBy: string | null;
   handoverPerson: string | null;
   notes: string | null;
   createdAtLabel: string;
@@ -127,9 +128,9 @@ function MovementTimeline({ movements }: { movements: MovementRow[] }) {
               </span>
             </div>
 
-            {(m.toLocation || m.handoverPerson || m.notes) && (
+            {(m.toLocation || m.deliveredBy || m.handoverPerson || m.notes) && (
               <div className="mt-1.5 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-                {(m.toLocation || m.handoverPerson) && (
+                {(m.toLocation || m.deliveredBy || m.handoverPerson) && (
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                     {m.toLocation && (
                       <span>
@@ -139,8 +140,11 @@ function MovementTimeline({ movements }: { movements: MovementRow[] }) {
                           : m.toLocation}
                       </span>
                     )}
+                    {m.deliveredBy && (
+                      <span>تحویل‌دهنده: {m.deliveredBy}</span>
+                    )}
                     {m.handoverPerson && (
-                      <span>مسئول / تحویل: {m.handoverPerson}</span>
+                      <span>تحویل‌گیرنده: {m.handoverPerson}</span>
                     )}
                   </p>
                 )}
@@ -510,12 +514,11 @@ export function EquipmentDetailWorkspace({
               entityId={equipment.id}
               attachments={attachments}
             />
-            <div className="space-y-2">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                تاریخچه فعالیت‌های تجهیز
-              </h2>
-              <ActivityFeed items={activities} />
-            </div>
+            <ActivityFeed
+              items={activities}
+              collapsible
+              title="تاریخچه فعالیت‌های تجهیز"
+            />
           </div>
         )}
       </div>
@@ -625,12 +628,11 @@ export function EquipmentDetailWorkspace({
             <MovementTimeline movements={movements} />
           </Card>
 
-          <div className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              تاریخچه فعالیت‌های تجهیز
-            </h2>
-            <ActivityFeed items={activities} />
-          </div>
+          <ActivityFeed
+            items={activities}
+            collapsible
+            title="تاریخچه فعالیت‌های تجهیز"
+          />
         </div>
 
         {/* Sticky Sidebar */}
@@ -745,7 +747,8 @@ export function EquipmentDetailWorkspace({
                     ? ` ← ${EQUIPMENT_STATUS_LABELS[m.toStatus].label}`
                     : ""}
                   {m.toLocation ? ` • محل: ${m.toLocation}` : ""}
-                  {m.handoverPerson ? ` • شخص: ${m.handoverPerson}` : ""}
+                  {m.deliveredBy ? ` • تحویل‌دهنده: ${m.deliveredBy}` : ""}
+                  {m.handoverPerson ? ` • تحویل‌گیرنده: ${m.handoverPerson}` : ""}
                   {m.notes ? ` • ${m.notes}` : ""}
                 </span>
                 <span>{m.createdAtLabel}</span>

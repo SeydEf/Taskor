@@ -298,6 +298,7 @@ model EquipmentMovement {
   toStatus       EquipmentStatus?
   fromLocation   String?
   toLocation     String?
+  deliveredBy    String?
   handoverPerson String?
   notes          String?
   createdAt      DateTime         @default(now()) @db.Timestamptz

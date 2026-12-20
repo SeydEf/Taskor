@@ -138,6 +138,7 @@ export async function recordEquipmentMovementAction(
     movementType: formData.get("movementType")?.toString() ?? "",
     toStatus: formData.get("toStatus")?.toString() || undefined,
     toLocation: formData.get("toLocation")?.toString() ?? "",
+    deliveredBy: formData.get("deliveredBy")?.toString() ?? "",
     handoverPerson: formData.get("handoverPerson")?.toString() ?? "",
     notes: formData.get("notes")?.toString() ?? "",
   });

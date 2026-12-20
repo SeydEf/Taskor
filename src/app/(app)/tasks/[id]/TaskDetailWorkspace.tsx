@@ -189,12 +189,11 @@ export function TaskDetailWorkspace({
         />
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
-          تاریخچه تغییرات تسک
-        </h2>
-        <ActivityFeed items={activities} />
-      </div>
+      <ActivityFeed
+        items={activities}
+        collapsible
+        title="تاریخچه تغییرات تسک"
+      />
 
       <TaskFormModal
         open={editOpen}
