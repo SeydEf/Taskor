@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,9 +42,9 @@ export function ResponsiveSheet({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className={cn(
         "no-print fixed inset-0 flex items-end justify-center sm:items-center sm:p-4",
@@ -110,6 +111,7 @@ export function ResponsiveSheet({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
