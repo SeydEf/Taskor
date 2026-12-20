@@ -9,10 +9,12 @@ const INLINE_MIMES = new Set([
   "image/png",
   "image/webp",
   "application/pdf",
+  "text/plain",
+  "text/csv",
 ]);
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
@@ -28,14 +30,21 @@ export async function GET(
 
   try {
     const buffer = await readLocalFile(attachment.storageKey);
-    const disposition = INLINE_MIMES.has(attachment.mimeType)
-      ? "inline"
-      : "attachment";
+    const forceDownload = request.nextUrl.searchParams.get("download") === "1";
+    const disposition =
+      !forceDownload && INLINE_MIMES.has(attachment.mimeType)
+        ? "inline"
+        : "attachment";
     const encodedName = encodeURIComponent(attachment.fileName);
+    const isText =
+      attachment.mimeType === "text/plain" || attachment.mimeType === "text/csv";
+    const contentType = isText
+      ? `${attachment.mimeType}; charset=utf-8`
+      : attachment.mimeType;
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
-        "Content-Type": attachment.mimeType,
+        "Content-Type": contentType,
         "Content-Length": String(buffer.byteLength),
         "Content-Disposition": `${disposition}; filename*=UTF-8''${encodedName}`,
         "X-Content-Type-Options": "nosniff",

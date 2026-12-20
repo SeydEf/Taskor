@@ -2,10 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Download, FileText, Paperclip, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  Paperclip,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { formatJalaliDateTime } from "@/lib/jalali";
 import { toPersianDigits } from "@/lib/persian";
 import { Button, Card } from "@/components/ui/primitives";
+import {
+  AttachmentPreviewModal,
+  getAttachmentKind,
+  type AttachmentKind,
+} from "./AttachmentPreviewModal";
 
 export interface AttachmentRow {
   id: string;
@@ -29,6 +42,55 @@ function formatFileSize(bytes: number): string {
   return `${toPersianDigits(mb)} مگابایت`;
 }
 
+function AttachmentBadge({
+  att,
+  kind,
+}: {
+  att: AttachmentRow;
+  kind: AttachmentKind;
+}) {
+  if (kind === "image") {
+    return (
+      <img
+        src={`/api/attachments/${att.id}`}
+        alt={att.fileName}
+        loading="lazy"
+        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+      />
+    );
+  }
+
+  if (kind === "pdf") {
+    return (
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+        <FileText className="h-5 w-5" />
+      </span>
+    );
+  }
+
+  if (kind === "xlsx" || kind === "csv") {
+    return (
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+        <FileSpreadsheet className="h-5 w-5" />
+      </span>
+    );
+  }
+
+  if (kind === "docx") {
+    return (
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+        <FileText className="h-5 w-5" />
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+      <FileText className="h-5 w-5" />
+    </span>
+  );
+}
+
 export function FileAttachmentsCard({
   entityType,
   entityId,
@@ -39,6 +101,7 @@ export function FileAttachmentsCard({
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -131,52 +194,75 @@ export function FileAttachmentsCard({
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-          {attachments.map((att) => (
-            <li
-              key={att.id}
-              className="py-2.5 flex items-center justify-between gap-3 text-sm"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <FileText className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-slate-800 dark:text-slate-200">
-                    {att.fileName}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {formatFileSize(att.sizeBytes)} •{" "}
-                    {formatJalaliDateTime(att.createdAt)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <a
-                  href={`/api/attachments/${att.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                  title="مشاهده / دانلود"
-                  aria-label="مشاهده یا دانلود فایل"
-                >
-                  <Download className="h-4 w-4" />
-                </a>
-                <Button
+          {attachments.map((att, idx) => {
+            const kind = getAttachmentKind(att);
+            return (
+              <li
+                key={att.id}
+                className="py-2.5 flex items-center justify-between gap-3 text-sm"
+              >
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  disabled={deletingId === att.id}
-                  onClick={() => handleDelete(att.id)}
-                  title="حذف فایل"
-                  aria-label="حذف فایل"
+                  onClick={() => setPreviewIndex(idx)}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-right rounded-xl p-1 -m-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                  title="پیش‌نمایش فایل"
                 >
-                  <Trash2 className="h-4 w-4 text-rose-500" />
-                </Button>
-              </div>
-            </li>
-          ))}
+                  <AttachmentBadge att={att} kind={kind} />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-800 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-400">
+                      {att.fileName}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      {formatFileSize(att.sizeBytes)} •{" "}
+                      {formatJalaliDateTime(att.createdAt)}
+                    </p>
+                  </div>
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => setPreviewIndex(idx)}
+                    title="پیش‌نمایش"
+                    aria-label="پیش‌نمایش فایل"
+                  >
+                    <Eye className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  </Button>
+                  <a
+                    href={`/api/attachments/${att.id}?download=1`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    title="دانلود"
+                    aria-label="دانلود فایل"
+                  >
+                    <Download className="h-4 w-4" />
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    disabled={deletingId === att.id}
+                    onClick={() => handleDelete(att.id)}
+                    title="حذف فایل"
+                    aria-label="حذف فایل"
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-500" />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
+
+      <AttachmentPreviewModal
+        attachments={attachments}
+        activeIndex={previewIndex}
+        onChangeIndex={setPreviewIndex}
+      />
     </Card>
   );
 }
